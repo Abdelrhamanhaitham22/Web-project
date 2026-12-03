@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-api-base-url="/api/v1">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1e3a5f"><title>Your account — Chapter &amp; Co.</title>
+    <link rel="stylesheet" href="/css/variables.css"><link rel="stylesheet" href="/css/global.css"><link rel="stylesheet" href="/css/components.css"><link rel="stylesheet" href="/css/states.css"><link rel="stylesheet" href="/css/responsive.css">
+    <script type="module" src="/js/account.js"></script>
+  </head>
+  <body><a class="skip-link" href="#main-content">Skip to content</a><header id="site-header"></header>
+    <main id="main-content" class="page-shell account-page"><p class="eyebrow">Your Chapter &amp; Co. account</p><h1>Account settings</h1><div class="notification-region" id="notice" aria-live="polite"></div>
+      <section class="account-card card"><h2>Profile</h2><form id="profile-form" novalidate>
+        <div class="form-field"><label for="fullName">Full name</label><input id="fullName" name="fullName" required minlength="2" maxlength="100"><small class="field-error" data-error="fullName"></small></div>
+        <div class="form-field"><label for="email">Email</label><input id="email" name="email" type="email" readonly aria-describedby="email-note"><small id="email-note">Contact support to change your email.</small></div>
+        <div class="form-field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" maxlength="30"></div>
+        <button class="button button--primary" type="submit">Save profile</button>
+      </form><div class="account-actions"><button class="button button--secondary" id="seller-button" type="button">Activate seller account</button><a class="button button--secondary" id="seller-dashboard-link" href="/pages/seller-dashboard.html" hidden>Manage my listings</a><a class="button button--secondary" id="admin-dashboard-link" href="/pages/admin-dashboard.html" hidden>Open admin dashboard</a><button class="button button--secondary" id="logout-button" type="button">Sign out</button></div></section>
+      <section class="account-card card"><h2>Shipping addresses</h2><div id="address-list"></div><form id="address-form" novalidate><h3>Add an address</h3>
+        <div class="form-grid">
+          <div class="form-field"><label for="address-name">Recipient name</label><input id="address-name" name="fullName" required maxlength="100"></div>
+          <div class="form-field"><label for="address-phone">Phone</label><input id="address-phone" name="phone" required maxlength="30"></div>
+          <div class="form-field"><label for="country">Country</label><input id="country" name="country" required maxlength="80"></div>
+          <div class="form-field"><label for="governorate">Governorate</label><input id="governorate" name="governorate" required maxlength="100"></div>
+          <div class="form-field"><label for="city">City</label><input id="city" name="city" required maxlength="100"></div>
+          <div class="form-field"><label for="street">Street</label><input id="street" name="street" required maxlength="160"></div>
+          <div class="form-field"><label for="buildingNumber">Building number</label><input id="buildingNumber" name="buildingNumber" required maxlength="30"></div>
+          <div class="form-field"><label for="apartmentNumber">Apartment (optional)</label><input id="apartmentNumber" name="apartmentNumber" maxlength="30"></div>
+          <div class="form-field"><label for="postalCode">Postal code (optional)</label><input id="postalCode" name="postalCode" maxlength="20"></div>
+          <div class="form-field"><label for="additionalDetails">Delivery notes (optional)</label><input id="additionalDetails" name="additionalDetails" maxlength="300"></div>
+        </div><label class="checkbox-field"><input type="checkbox" name="isDefault"> Set as default address</label><button class="button button--primary" type="submit">Add address</button>
+      </form></section>
+      <section class="account-card card"><h2>Change password</h2><form id="password-form" novalidate>
+        <div class="form-field"><label for="currentPassword">Current password</label><input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" required maxlength="128"></div>
+        <div class="form-field"><label for="newPassword">New password</label><input id="newPassword" name="newPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="128"></div>
+        <button class="button button--secondary" type="submit">Change password</button>
+      </form></section>
+    </main><footer id="site-footer"></footer>
+  </body>
+</html>

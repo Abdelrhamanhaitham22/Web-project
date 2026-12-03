@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" data-api-base-url="/api/v1">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1e3a5f"><meta name="description" content="Book details at Chapter &amp; Co.">
+    <title>Book details — Chapter &amp; Co.</title>
+    <link rel="stylesheet" href="/css/variables.css"><link rel="stylesheet" href="/css/global.css"><link rel="stylesheet" href="/css/components.css"><link rel="stylesheet" href="/css/states.css"><link rel="stylesheet" href="/css/home.css"><link rel="stylesheet" href="/css/responsive.css">
+    <script type="module" src="/js/catalog.js"></script>
+    <script type="module" src="/js/cart-actions.js"></script>
+    <script type="module" src="/js/wishlist-actions.js"></script>
+  </head>
+  <body><a class="skip-link" href="#main-content">Skip to content</a><header id="site-header"></header>
+    <main id="main-content" class="page-shell detail-page">
+      <a class="back-link" href="/pages/books.html">← Back to new books</a>
+      <div id="book-detail" aria-live="polite"></div>
+      <section class="reviews-section"><h2>Reader reviews</h2><div id="review-summary"></div><div id="review-list" class="review-list"></div><form id="review-form" class="review-form card"><h3>Share your review</h3><div class="form-field"><label for="review-rating">Rating</label><select id="review-rating" name="rating" required><option value="">Choose a rating</option><option value="5">5 — Excellent</option><option value="4">4 — Very good</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></div><div class="form-field"><label for="review-comment">Comment</label><textarea id="review-comment" name="comment" rows="3" maxlength="1000"></textarea></div><button class="button button--primary" type="submit">Submit review</button></form></section>
+      <section class="related-section" aria-labelledby="related-title"><div class="section-heading"><div><p class="eyebrow">More to explore</p><h2 id="related-title">Related books</h2></div></div><div id="related-books" class="book-grid"></div></section>
+    </main><footer id="site-footer"></footer>
+  </body>
+</html>

@@ -1,0 +1,50 @@
+{
+  "info": {
+    "name": "Dual-Market Bookstore API",
+    "description": "Local API requests for authentication, retail catalog, seller listings, COD checkout, orders, and administration. Sign in first so Postman stores the session cookie. Set csrfToken from the bookstore_csrf cookie before authenticated write requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "csrfToken", "value": "" },
+    { "key": "bookId", "value": "" },
+    { "key": "listingId", "value": "" },
+    { "key": "orderId", "value": "" },
+    { "key": "addressId", "value": "" }
+  ],
+  "item": [
+    { "name": "Health", "item": [
+      { "name": "Readiness", "request": { "method": "GET", "url": "{{baseUrl}}/health" } }
+    ]},
+    { "name": "Authentication", "item": [
+      { "name": "Register buyer", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Example Buyer\",\n  \"email\": \"buyer@example.test\",\n  \"password\": \"ExamplePass123!\"\n}" }, "url": "{{baseUrl}}/auth/register" } },
+      { "name": "Login", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"buyer@example.test\",\n  \"password\": \"ExamplePass123!\"\n}" }, "url": "{{baseUrl}}/auth/login" } },
+      { "name": "Current user", "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } }
+    ]},
+    { "name": "Retail catalog", "item": [
+      { "name": "List books", "request": { "method": "GET", "url": "{{baseUrl}}/books?limit=12" } },
+      { "name": "List categories", "request": { "method": "GET", "url": "{{baseUrl}}/categories" } },
+      { "name": "Book details", "request": { "method": "GET", "url": "{{baseUrl}}/books/{{bookId}}" } }
+    ]},
+    { "name": "Secondhand marketplace", "item": [
+      { "name": "Browse approved listings", "request": { "method": "GET", "url": "{{baseUrl}}/listings?limit=12" } },
+      { "name": "Seller listings", "request": { "method": "GET", "url": "{{baseUrl}}/listings/my-listings?limit=50" } },
+      { "name": "Listing details", "request": { "method": "GET", "url": "{{baseUrl}}/listings/{{listingId}}" } },
+      { "name": "Admin pending listings", "request": { "method": "GET", "url": "{{baseUrl}}/admin/listings?status=pending&limit=50" } },
+      { "name": "Approve listing", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }], "body": { "mode": "raw", "raw": "{}" }, "url": "{{baseUrl}}/admin/listings/{{listingId}}/approve" } }
+    ]},
+    { "name": "Cart and COD checkout", "item": [
+      { "name": "Read cart", "request": { "method": "GET", "url": "{{baseUrl}}/cart" } },
+      { "name": "Add retail book", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }], "body": { "mode": "raw", "raw": "{\n  \"itemType\": \"book\",\n  \"bookId\": \"{{bookId}}\",\n  \"quantity\": 1\n}" }, "url": "{{baseUrl}}/cart/items" } },
+      { "name": "Preview COD", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }], "body": { "mode": "raw", "raw": "{\n  \"addressId\": \"{{addressId}}\",\n  \"paymentMethod\": \"cod\"\n}" }, "url": "{{baseUrl}}/checkout/preview" } },
+      { "name": "Place COD order", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }], "body": { "mode": "raw", "raw": "{\n  \"addressId\": \"{{addressId}}\",\n  \"paymentMethod\": \"cod\",\n  \"idempotencyKey\": \"postman-checkout-001\"\n}" }, "url": "{{baseUrl}}/checkout" } },
+      { "name": "Order history", "request": { "method": "GET", "url": "{{baseUrl}}/orders" } },
+      { "name": "Cancel COD order", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }], "body": { "mode": "raw", "raw": "{}" }, "url": "{{baseUrl}}/orders/{{orderId}}/cancel" } }
+    ]},
+    { "name": "Administration", "item": [
+      { "name": "Dashboard counts", "request": { "method": "GET", "url": "{{baseUrl}}/admin/dashboard" } },
+      { "name": "Admin orders", "request": { "method": "GET", "url": "{{baseUrl}}/admin/orders?limit=50" } },
+      { "name": "Admin users", "request": { "method": "GET", "url": "{{baseUrl}}/admin/users?limit=50" } }
+    ]}
+  ]
+}

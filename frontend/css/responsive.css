@@ -1,0 +1,72 @@
+@media (max-width: 991px) {
+  .hero {
+    min-height: 30rem;
+    grid-template-columns: 1fr 0.8fr;
+  }
+
+  .hero__art {
+    min-height: 22rem;
+  }
+
+  .book-stack {
+    width: 10rem;
+    height: 15rem;
+  }
+}
+
+@media (max-width: 575px) {
+  .page-shell {
+    width: min(100% - 2rem, var(--content-width));
+  }
+
+  .site-header__inner {
+    min-height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    padding-block: 1rem;
+  }
+
+  .site-nav {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+
+  .site-nav a {
+    font-size: 0.84rem;
+  }
+
+  .site-nav .site-nav__account {
+    padding: 0.4rem 0.65rem;
+  }
+
+  .hero {
+    min-height: 0;
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+    padding-block: 3.5rem 2.5rem;
+  }
+
+  .hero__art {
+    min-height: 18rem;
+  }
+
+  .book-stack {
+    width: 8rem;
+    height: 12rem;
+  }
+
+  .hero__spark {
+    right: 15%;
+  }
+
+  .site-footer__inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}

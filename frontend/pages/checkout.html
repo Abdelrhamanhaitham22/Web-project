@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en" data-api-base-url="/api/v1">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#1e3a5f"><title>Checkout — Chapter &amp; Co.</title>
+    <link rel="stylesheet" href="/css/variables.css"><link rel="stylesheet" href="/css/global.css"><link rel="stylesheet" href="/css/components.css"><link rel="stylesheet" href="/css/states.css"><link rel="stylesheet" href="/css/home.css"><link rel="stylesheet" href="/css/responsive.css">
+    <script type="module" src="/js/orders.js"></script>
+  </head>
+  <body><a class="skip-link" href="#main-content">Skip to content</a><header id="site-header"></header>
+    <main id="main-content" class="page-shell commerce-page"><p class="eyebrow">Secure checkout</p><h1>Delivery and payment</h1><div id="checkout-status" class="catalog-status" aria-live="polite"></div>
+      <section class="checkout-layout"><form id="checkout-form" class="checkout-card card"><div class="form-field"><label for="addressId">Delivery address</label><select id="addressId" name="addressId"><option value="">Choose a saved address</option></select></div><div class="form-field"><label for="paymentMethod">Payment method</label><select id="paymentMethod" name="paymentMethod"><option value="cod">Cash on delivery</option><option value="stripe">Pay online (card)</option></select></div><div id="checkout-address-note"></div><button id="preview-checkout" class="button button--secondary" type="submit">Review total</button></form><section id="checkout-summary" class="cart-summary card" aria-live="polite"><h2>Order summary</h2><p>Choose a payment method and review your total.</p></section></section>
+      <button id="place-order" class="button button--primary" type="button" disabled>Continue to payment</button>
+    </main><footer id="site-footer"></footer>
+  </body>
+</html>

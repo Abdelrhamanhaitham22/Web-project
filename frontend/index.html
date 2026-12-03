@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-api-base-url="/api/v1">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1e3a5f">
+    <meta name="description" content="A dual-market bookstore for new books and pre-loved stories.">
+    <title>Chapter &amp; Co. — Books for every chapter</title>
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/global.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/states.css">
+    <link rel="stylesheet" href="/css/home.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+    <script type="module" src="/js/main.js"></script>
+    <script type="module" src="/js/cart-actions.js"></script>
+    <script type="module" src="/js/wishlist-actions.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header id="site-header"></header>
+    <main id="main-content" class="page-shell">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero__copy">
+          <p class="eyebrow">A bookstore with a second chapter</p>
+          <h1 id="hero-title">Discover your next chapter.</h1>
+          <p class="hero__lead">Find new books and give pre-loved stories a second life.</p>
+          <div class="button-row">
+            <a class="button button--primary" href="/pages/books.html">Explore books</a>
+            <a class="button button--secondary" href="/pages/marketplace.html">Browse pre-loved</a>
+          </div>
+        </div>
+        <div class="hero__art" aria-hidden="true">
+          <div class="book-stack book-stack--back"></div>
+          <div class="book-stack book-stack--middle"></div>
+          <div class="book-stack book-stack--front"><span>Every story<br>finds a reader.</span></div>
+          <span class="hero__spark">✦</span>
+        </div>
+      </section>
+
+      <section class="foundation-note card" aria-labelledby="foundation-title">
+        <p class="eyebrow">Built for two markets</p>
+        <h2 id="foundation-title">Brand-new books. Pre-loved discoveries.</h2>
+        <p>Browse a growing collection of new books, then explore pre-loved favorites from the reading community.</p>
+        <div id="home-categories" class="category-chips" aria-label="Book categories"></div>
+      </section>
+      <section class="home-featured" aria-labelledby="featured-title">
+        <div class="section-heading"><div><p class="eyebrow">Handpicked for you</p><h2 id="featured-title">Featured books</h2></div><a href="/pages/books.html">View the catalog</a></div>
+        <div id="featured-books" class="book-grid" aria-live="polite"></div>
+      </section>
+    </main>
+    <footer id="site-footer"></footer>
+  </body>
+</html>
