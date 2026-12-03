@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Dual-Market Online Bookstore
 
 A multi-page bookstore for brand-new books and a consumer-to-consumer marketplace for pre-loved books.
@@ -45,3 +46,7 @@ The unified cart and checkout are available at `/pages/cart.html` and `/pages/ch
 
 See CONTRIBUTING.md for branch, pull-request, and commit conventions.
 
+=======
+# Web-project
+Dual-Market Online Bookstore
+>>>>>>> 392a4b2f9d03ea5d735b5693b56c5192e511472c
