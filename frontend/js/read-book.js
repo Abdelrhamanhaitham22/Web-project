@@ -10,7 +10,7 @@ const download = document.querySelector("#reader-download");
 const bookId = new URLSearchParams(window.location.search).get("id");
 
 try {
-  if (!bookId) throw new ApiError("Choose a book from your digital library.", { status: 404 });
+  if (!bookId) throw new ApiError("Choose a digital edition from the books catalog.", { status: 404 });
   const result = await apiRequest(`/books/${encodeURIComponent(bookId)}`);
   const book = result.data.book;
   if (book.format !== "digital") throw new ApiError("This book does not have a digital edition.", { status: 404 });

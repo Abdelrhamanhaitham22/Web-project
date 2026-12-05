@@ -35,7 +35,7 @@ To populate a local development catalog, run `$env:CATALOG_SEED_CONFIRM='YES'; n
 
 The secondhand marketplace is at `/pages/marketplace.html`. Buyers can activate seller capabilities from their profile, then manage listings at `/pages/seller-dashboard.html`. Local listing photos are saved under `frontend/uploads/listings/` and are ignored by Git; configure durable object storage before deployment.
 
-The unified cart and checkout are available at `/pages/cart.html` and `/pages/checkout.html`. Cash on delivery works for physical books; optional Stripe Test Mode supports card payment and digital titles. Set `SHIPPING_COST_MINOR` in `backend/.env` after deciding the shipping fee. Checkout requires MongoDB replica-set mode; use a single-node local replica set and add `?replicaSet=rs0` to the URI. See [local development notes](docs/DEVELOPMENT.md) for initialization and Stripe test setup. Purchased digital books are in `/pages/library.html`.
+The unified cart and checkout are available at `/pages/cart.html` and `/pages/checkout.html`. Cash on delivery works for physical books; free digital PDFs are read or downloaded from each book page. Set `SHIPPING_COST_MINOR` in `backend/.env` after deciding the shipping fee. See [local development notes](docs/DEVELOPMENT.md) for initialization and Stripe test setup.
 
 ## Repository layout
 

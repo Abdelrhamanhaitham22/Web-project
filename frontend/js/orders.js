@@ -63,7 +63,7 @@ async function initializeCheckout() {
         const addressBox = document.createElement("div"); addressBox.className = "checkout-address";
         addressBox.append(createTextElement("strong", address.fullName), createTextElement("p", [address.street, address.buildingNumber, address.apartmentNumber, address.city, address.governorate, address.country, address.phone].filter(Boolean).join(", ")));
         summary.append(addressBox);
-      } else summary.append(createTextElement("p", "Digital delivery · available in your library after payment."));
+      } else summary.append(createTextElement("p", "Free digital editions can be read from their book page."));
       const items = document.createElement("div"); items.className = "checkout-items";
       for (const item of data.items) {
         const row = document.createElement("div"); row.className = "summary-line";

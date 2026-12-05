@@ -7,7 +7,6 @@ const navigation = [
   { label: "Cart", href: "/pages/cart.html" },
   { label: "Wishlist", href: "/pages/wishlist.html" },
   { label: "Orders", href: "/pages/orders.html" },
-  { label: "Digital library", href: "/pages/library.html" },
 ];
 
 function createLink(label, href, className = "") {
