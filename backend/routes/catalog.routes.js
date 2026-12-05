@@ -132,10 +132,33 @@ async function findBooks(req, { admin = false, featuredOnly = false } = {}) {
     rating_desc: { averageRating: -1, reviewCount: -1, createdAt: -1 }, title_asc: { title: 1 },
   };
   const sort = sortMap[req.query.sort] || sortMap.newest;
-  const [books, totalItems] = await Promise.all([
-    Book.find(filter).populate("categoryId", "name slug").sort(sort).skip((page - 1) * limit).limit(limit),
-    Book.countDocuments(filter),
-  ]);
+  let books; let totalItems;
+  if (admin) {
+    [books, totalItems] = await Promise.all([
+      Book.find(filter).populate("categoryId", "name slug").sort(sort).skip((page - 1) * limit).limit(limit),
+      Book.countDocuments(filter),
+    ]);
+  } else {
+    const groupedCatalog = [
+      { $match: filter },
+      { $addFields: {
+        _formatPriority: { $cond: [{ $eq: ["$format", "physical"] }, 0, 1] },
+        _coverPriority: { $cond: [{ $gt: [{ $size: { $ifNull: ["$images", []] } }, 0] }, 0, 1] },
+      } },
+      { $sort: { _coverPriority: 1, _formatPriority: 1, ...sort, _id: 1 } },
+      { $group: { _id: { title: { $toLower: "$title" }, author: { $toLower: "$author" } }, book: { $first: "$$ROOT" } } },
+      { $replaceRoot: { newRoot: "$book" } },
+      { $sort: sort },
+    ];
+    const [selected, totals] = await Promise.all([
+      Book.aggregate([...groupedCatalog, { $skip: (page - 1) * limit }, { $limit: limit }, { $project: { _id: 1 } }]),
+      Book.aggregate([...groupedCatalog, { $count: "totalItems" }]),
+    ]);
+    const selectedBooks = await Book.find({ _id: { $in: selected.map((entry) => entry._id) } }).populate("categoryId", "name slug");
+    const byId = new Map(selectedBooks.map((book) => [String(book._id), book]));
+    books = selected.map((entry) => byId.get(String(entry._id))).filter(Boolean);
+    totalItems = totals[0]?.totalItems || 0;
+  }
   return {
     data: books.map(publicBook),
     pagination: { page, limit, totalItems, totalPages: Math.ceil(totalItems / limit), hasNextPage: page * limit < totalItems, hasPreviousPage: page > 1 },
@@ -210,8 +233,14 @@ router.get("/books/:id/related", validateRequest([param("id").isMongoId()]), asy
     const book = await Book.findOne({ _id: req.params.id, isActive: true }).select("categoryId");
     if (!book) throw new ApiError(404, "Book not found.", "BOOK_NOT_FOUND");
     const related = await Book.find({ isActive: true, categoryId: book.categoryId, _id: { $ne: book._id } })
-      .populate("categoryId", "name slug").sort({ featured: -1, createdAt: -1 }).limit(4);
-    return successResponse(res, { books: related.map(publicBook) });
+      .populate("categoryId", "name slug").sort({ createdAt: -1 }).limit(40);
+    const unique = new Map();
+    for (const candidate of related) {
+      const key = `${candidate.title.trim().toLocaleLowerCase()}|${candidate.author.trim().toLocaleLowerCase()}`;
+      const current = unique.get(key);
+      if (!current || (!current.images.length && candidate.images.length) || (candidate.format === "physical" && current.format === "digital")) unique.set(key, candidate);
+    }
+    return successResponse(res, { books: [...unique.values()].slice(0, 4).map(publicBook) });
   } catch (error) { return next(error); }
 });
 
@@ -223,8 +252,13 @@ router.get("/books/:id/editions", validateRequest([param("id").isMongoId()]), as
       isActive: true,
       title: { $regex: `^${escapeRegex(book.title)}$`, $options: "i" },
       author: { $regex: `^${escapeRegex(book.author)}$`, $options: "i" },
-    }).populate("categoryId", "name slug").sort({ format: 1, priceMinor: 1 });
-    return successResponse(res, { editions: editions.map(publicBook) });
+    }).populate("categoryId", "name slug").sort({ format: 1, createdAt: 1 });
+    const onePerFormat = new Map();
+    for (const edition of editions) {
+      const current = onePerFormat.get(edition.format);
+      if (!current || (!current.images.length && edition.images.length)) onePerFormat.set(edition.format, edition);
+    }
+    return successResponse(res, { editions: [...onePerFormat.values()].map(publicBook) });
   } catch (error) { return next(error); }
 });
 
@@ -253,6 +287,16 @@ router.post("/books/bundle", ...adminOnly, requireCsrf, validateBookBody(), vali
     const { formats } = req.body;
     const input = pickFields(req.body, bookFields);
     if (input.isbn === "") delete input.isbn;
+    const existingFormats = await Book.find({
+      isActive: true,
+      title: { $regex: `^${escapeRegex(input.title)}$`, $options: "i" },
+      author: { $regex: `^${escapeRegex(input.author)}$`, $options: "i" },
+      format: { $in: formats },
+    }).select("format");
+    if (existingFormats.length) {
+      const foundFormats = [...new Set(existingFormats.map((edition) => edition.format))].join(" and ");
+      throw new ApiError(409, `An active ${foundFormats} edition already exists for this title. Edit it in the admin book list instead of adding it again.`, "BOOK_EDITION_ALREADY_EXISTS");
+    }
     if (formats.includes("digital") && (!input.digitalAssetId || !await DigitalAsset.exists({ _id: input.digitalAssetId, bookId: null }))) {
       throw new ApiError(400, "A digital edition needs an unassigned PDF asset.", "DIGITAL_ASSET_REQUIRED");
     }
