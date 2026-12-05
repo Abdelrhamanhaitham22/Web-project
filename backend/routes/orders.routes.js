@@ -8,7 +8,6 @@ import { Cart } from "../models/Cart.js";
 import { Category } from "../models/Category.js";
 import { Listing } from "../models/Listing.js";
 import { Order } from "../models/Order.js";
-import { User } from "../models/User.js";
 import { cartView, getOrCreateCart } from "./cart.routes.js";
 import { requireAuth, requireCsrf, requireRole } from "../middleware/auth.middleware.js";
 import { validateRequest } from "../middleware/validation.middleware.js";
@@ -61,9 +60,8 @@ function sellerOrderView(order, sellerId) {
   };
 }
 
-async function validateAddress(user, addressId, session = null) {
-  let targetUser = user;
-  if (session) targetUser = await User.findById(user._id).session(session);
+async function validateAddress(user, addressId) {
+  const targetUser = user;
   if (!targetUser) throw new ApiError(401, "Please sign in to continue.", "SESSION_INVALID");
   const address = targetUser.addresses.id(addressId);
   if (!address) throw new ApiError(400, "Choose one of your saved shipping addresses.", "ADDRESS_INVALID", [{ field: "addressId", message: "Select a saved address." }]);
@@ -75,11 +73,11 @@ function addressSnapshot(address) {
     .map((key) => [key, address[key] || ""]));
 }
 
-async function checkoutItems(cart, buyerId, session) {
+async function checkoutItems(cart, buyerId) {
   const resolved = [];
   for (const cartItem of cart.items) {
     if (cartItem.itemType === "book") {
-      const book = await Book.findOne({ _id: cartItem.bookId, isActive: true }).session(session);
+      const book = await Book.findOne({ _id: cartItem.bookId, isActive: true });
       if (!book) throw new ApiError(409, "A book in your cart is no longer available.", "INVENTORY_CONFLICT");
       if (book.format !== "physical") throw new ApiError(400, "Digital book checkout is not available yet.", "DIGITAL_CHECKOUT_UNAVAILABLE");
       if (book.stock - book.reservedStock < cartItem.quantity) throw new ApiError(409, `${book.title} no longer has enough stock.`, "INVENTORY_CONFLICT");
@@ -94,7 +92,7 @@ async function checkoutItems(cart, buyerId, session) {
       });
       continue;
     }
-    const listing = await Listing.findOne({ _id: cartItem.listingId, status: "active" }).session(session);
+    const listing = await Listing.findOne({ _id: cartItem.listingId, status: "active" });
     if (!listing) throw new ApiError(409, "A secondhand book in your cart is no longer available.", "INVENTORY_CONFLICT");
     if (String(listing.sellerId) === String(buyerId)) throw new ApiError(400, "You cannot purchase your own listing.", "OWN_LISTING_PURCHASE_FORBIDDEN");
     resolved.push({
@@ -111,56 +109,61 @@ async function checkoutItems(cart, buyerId, session) {
 }
 
 async function commitCheckout({ buyer, addressId, idempotencyKey }) {
-  const session = await mongoose.startSession();
-  let resultOrder = null;
-  let wasExisting = false;
+  const existing = await Order.findOne({ userId: buyer._id, idempotencyKey });
+  if (existing) return { order: existing, wasExisting: true };
+  const address = await validateAddress(buyer, addressId);
+  const cart = await Cart.findOne({ userId: buyer._id });
+  if (!cart?.items.length) throw new ApiError(400, "Your cart is empty.", "CART_EMPTY");
+  const items = await checkoutItems(cart, buyer._id);
+  const subtotalMinor = items.reduce((sum, item) => sum + item.lineTotalMinor, 0);
+  const shippingCostMinor = items.some((item) => item.snapshot.format === "physical") ? env.shippingCostMinor : 0;
+  const orderId = new mongoose.Types.ObjectId();
+  const now = new Date();
+  const changedItems = [];
+  let order = null;
   try {
-    await session.withTransaction(async () => {
-      const existing = await Order.findOne({ userId: buyer._id, idempotencyKey }).session(session);
-      if (existing) { resultOrder = existing; wasExisting = true; return; }
-      const address = await validateAddress(buyer, addressId, session);
-      const cart = await Cart.findOne({ userId: buyer._id }).session(session);
-      if (!cart?.items.length) throw new ApiError(400, "Your cart is empty.", "CART_EMPTY");
-      const items = await checkoutItems(cart, buyer._id, session);
-      const subtotalMinor = items.reduce((sum, item) => sum + item.lineTotalMinor, 0);
-      const shippingCostMinor = items.some((item) => item.snapshot.format === "physical") ? env.shippingCostMinor : 0;
-      const orderId = new mongoose.Types.ObjectId();
-      const now = new Date();
-      for (const item of items) {
-        if (item.type === "book") {
-          const changed = await Book.updateOne({
-            _id: item.document._id, isActive: true, format: "physical",
-            $expr: { $gte: [{ $subtract: ["$stock", "$reservedStock"] }, item.quantity] },
-          }, { $inc: { stock: -item.quantity, __v: 1 } }, { session });
-          if (changed.modifiedCount !== 1) throw new ApiError(409, `${item.document.title} stock changed. Refresh your cart.`, "INVENTORY_CONFLICT");
-        } else {
-          const changed = await Listing.updateOne({ _id: item.document._id, status: "active", sellerId: { $ne: buyer._id } }, {
-            $set: { status: "sold", soldAt: now, reservationOrderId: orderId }, $inc: { __v: 1 },
-          }, { session });
-          if (changed.modifiedCount !== 1) throw new ApiError(409, `${item.document.title} was purchased by someone else.`, "INVENTORY_CONFLICT");
-        }
+    for (const item of items) {
+      if (item.type === "book") {
+        const changed = await Book.updateOne({
+          _id: item.document._id, isActive: true, format: "physical",
+          $expr: { $gte: [{ $subtract: ["$stock", "$reservedStock"] }, item.quantity] },
+        }, { $inc: { stock: -item.quantity, __v: 1 } });
+        if (changed.modifiedCount !== 1) throw new ApiError(409, `${item.document.title} stock changed. Refresh your cart.`, "INVENTORY_CONFLICT");
+      } else {
+        const changed = await Listing.updateOne({ _id: item.document._id, status: "active", sellerId: { $ne: buyer._id } }, {
+          $set: { status: "sold", soldAt: now, reservationOrderId: orderId }, $inc: { __v: 1 },
+        });
+        if (changed.modifiedCount !== 1) throw new ApiError(409, `${item.document.title} was purchased by someone else.`, "INVENTORY_CONFLICT");
       }
-      const orderNumber = `CC-${now.toISOString().slice(0, 10).replaceAll("-", "")}-${randomBytes(4).toString("hex").toUpperCase()}`;
-      const [order] = await Order.create([{
-        _id: orderId, userId: buyer._id, orderNumber, items: items.map((item) => item.snapshot),
-        shippingAddress: addressSnapshot(address), subtotalMinor, shippingCostMinor, totalMinor: subtotalMinor + shippingCostMinor,
-        currency: "EGP", paymentMethod: "cod", paymentStatus: "UNPAID", status: "CONFIRMED", idempotencyKey,
-        statusHistory: [{ status: "CONFIRMED", timestamp: now, actorId: buyer._id, note: "Cash-on-delivery order created." }],
-      }], { session });
-      cart.items = [];
-      await cart.save({ session });
-      resultOrder = order;
+      changedItems.push(item);
+    }
+    const orderNumber = `CC-${now.toISOString().slice(0, 10).replaceAll("-", "")}-${randomBytes(4).toString("hex").toUpperCase()}`;
+    order = await Order.create({
+      _id: orderId, userId: buyer._id, orderNumber, items: items.map((item) => item.snapshot),
+      shippingAddress: addressSnapshot(address), subtotalMinor, shippingCostMinor, totalMinor: subtotalMinor + shippingCostMinor,
+      currency: "EGP", paymentMethod: "cod", paymentStatus: "UNPAID", status: "CONFIRMED", idempotencyKey,
+      statusHistory: [{ status: "CONFIRMED", timestamp: now, actorId: buyer._id, note: "Cash-on-delivery order created." }],
     });
+    cart.items = [];
+    await cart.save();
+    return { order, wasExisting: false };
   } catch (error) {
+    if (order) await Order.deleteOne({ _id: order._id }).catch(() => {});
+    for (const item of [...changedItems].reverse()) {
+      if (item.type === "book") {
+        await Book.updateOne({ _id: item.document._id }, { $inc: { stock: item.quantity, __v: 1 } }).catch(() => {});
+      } else {
+        await Listing.updateOne({ _id: item.document._id, status: "sold", reservationOrderId: orderId }, {
+          $set: { status: "active", soldAt: null, reservationOrderId: null }, $inc: { __v: 1 },
+        }).catch(() => {});
+      }
+    }
     if (error.code === 11000) {
-      resultOrder = await Order.findOne({ userId: buyer._id, idempotencyKey });
-      if (resultOrder) wasExisting = true;
-      else throw error;
-    } else throw error;
-  } finally {
-    await session.endSession();
+      const duplicate = await Order.findOne({ userId: buyer._id, idempotencyKey });
+      if (duplicate) return { order: duplicate, wasExisting: true };
+    }
+    throw error;
   }
-  return { order: resultOrder, wasExisting };
 }
 
 router.post("/checkout/preview", ...buyerOnly, requireCsrf, validateRequest([

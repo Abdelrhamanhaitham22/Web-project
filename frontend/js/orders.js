@@ -16,6 +16,10 @@ function statusName(value) {
   return String(value || "").toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function deliveryStatus(value) {
+  return ({ CONFIRMED: "Order confirmed", PROCESSING: "Processing", SHIPPED: "Shipped", DELIVERED: "Delivered", COMPLETED: "Delivered", CANCELLED: "Cancelled", EXPIRED: "Expired" })[value] || statusName(value);
+}
+
 function renderMoneyLine(label, amount, currency = "EGP", className = "") {
   const row = document.createElement("div"); row.className = "summary-line";
   row.append(createTextElement("span", label), createTextElement("strong", formatCurrency(amount, currency), className));
@@ -132,10 +136,11 @@ function orderCard(order) {
   const card = document.createElement("article"); card.className = "order-card card";
   const top = document.createElement("div"); top.className = "order-card__header";
   const heading = createTextElement("h2", order.orderNumber);
-  const status = createTextElement("span", statusName(order.status), "badge");
+  const status = createTextElement("span", deliveryStatus(order.status), "badge");
   top.append(heading, status);
   const date = new Date(order.createdAt).toLocaleDateString();
   card.append(top, createTextElement("p", `Placed ${date} · ${order.items.length} ${order.items.length === 1 ? "item" : "items"}`));
+  card.append(createTextElement("p", `Delivery status: ${deliveryStatus(order.status)}`, "order-delivery-status"));
   const summary = document.createElement("div"); summary.className = "summary-line";
   summary.append(createTextElement("span", `${order.paymentMethod === "stripe" ? "Online card" : "Cash on delivery"} · ${statusName(order.paymentStatus)}`), createTextElement("strong", formatCurrency(order.totalMinor, order.currency)));
   const link = document.createElement("a"); link.href = `/pages/order-details.html?id=${encodeURIComponent(order.id)}`; link.className = "button button--secondary"; link.textContent = "Order details";
@@ -175,8 +180,9 @@ function renderOrderDetail(order, root, { success = false } = {}) {
   }
   const article = document.createElement("article"); article.className = "order-detail card";
   const header = document.createElement("div"); header.className = "order-card__header";
-  header.append(createTextElement("h1", `Order ${order.orderNumber}`), createTextElement("span", statusName(order.status), "badge"));
+  header.append(createTextElement("h1", `Order ${order.orderNumber}`), createTextElement("span", deliveryStatus(order.status), "badge"));
   article.append(header, createTextElement("p", `Placed ${new Date(order.createdAt).toLocaleString()} · ${order.paymentMethod === "stripe" ? "Card payment" : "Cash on delivery"} · ${statusName(order.paymentStatus)}`));
+  article.append(createTextElement("p", `Delivery status: ${deliveryStatus(order.status)}`, "order-delivery-status"));
   const items = document.createElement("section"); items.className = "order-detail__items"; items.append(createTextElement("h2", "Items"));
   for (const item of order.items) {
     const row = document.createElement("div"); row.className = "order-item";
@@ -193,11 +199,6 @@ function renderOrderDetail(order, root, { success = false } = {}) {
     article.append(addressSection);
   }
   const totals = document.createElement("section"); totals.className = "order-totals"; totals.append(createTextElement("h2", "Payment summary"), renderMoneyLine("Subtotal", order.subtotalMinor, order.currency), renderMoneyLine("Shipping", order.shippingCostMinor, order.currency), renderMoneyLine(order.paymentMethod === "cod" ? "Total due on delivery" : "Total", order.totalMinor, order.currency, "summary-total")); article.append(totals);
-  if (order.statusHistory?.length) {
-    const history = document.createElement("section"); history.className = "order-history"; history.append(createTextElement("h2", "Status history"));
-    for (const event of order.statusHistory) history.append(createTextElement("p", `${statusName(event.status)} · ${new Date(event.timestamp).toLocaleString()}${event.note ? ` · ${event.note}` : ""}`));
-    article.append(history);
-  }
   root.append(article);
   if (["CONFIRMED", "PROCESSING"].includes(order.status) && order.paymentStatus === "UNPAID") {
     const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "button button--secondary order-cancel"; cancel.textContent = "Cancel order";
