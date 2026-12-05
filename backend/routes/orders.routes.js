@@ -276,40 +276,50 @@ router.get("/orders/:id", requireAuth, validateRequest([param("id").isMongoId()]
 router.post("/orders/:id/cancel", requireAuth, requireRole("buyer", "seller", "admin"), requireCsrf, validateRequest([
   param("id").isMongoId(), body("reason").optional().isString().trim().isLength({ max: 500 }),
 ]), async (req, res, next) => {
-  const session = await mongoose.startSession();
+  const restoredBooks = [];
+  const restoredListings = [];
+  let order;
   try {
-    let cancelled;
-    await session.withTransaction(async () => {
-      const order = await Order.findById(req.params.id).session(session);
-      if (!order || (String(order.userId) !== req.user.id && req.user.role !== "admin")) throw new ApiError(404, "Order not found.", "ORDER_NOT_FOUND");
-      if (order.paymentMethod !== "cod" || order.paymentStatus !== "UNPAID" || !["CONFIRMED", "PROCESSING"].includes(order.status) || order.items.some((item) => ["shipped", "delivered", "completed"].includes(item.fulfillmentStatus))) {
-        throw new ApiError(409, "This order can no longer be cancelled.", "ORDER_NOT_CANCELLABLE");
+    order = await Order.findById(req.params.id);
+    if (!order || (String(order.userId) !== req.user.id && req.user.role !== "admin")) throw new ApiError(404, "Order not found.", "ORDER_NOT_FOUND");
+    if (order.paymentMethod !== "cod" || order.paymentStatus !== "UNPAID" || !["CONFIRMED", "PROCESSING"].includes(order.status) || order.items.some((item) => ["shipped", "delivered", "completed"].includes(item.fulfillmentStatus))) {
+      throw new ApiError(409, "This order can no longer be cancelled.", "ORDER_NOT_CANCELLABLE");
+    }
+    for (const item of order.items) {
+      if (item.fulfillmentStatus === "cancelled") continue;
+      if (item.bookId) {
+        const restored = await Book.updateOne({ _id: item.bookId }, { $inc: { stock: item.quantity, __v: 1 } });
+        if (restored.modifiedCount !== 1) throw new ApiError(409, "An order item could not be restored. Contact support.", "ORDER_INVENTORY_CONFLICT");
+        restoredBooks.push({ bookId: item.bookId, quantity: item.quantity });
+      } else if (item.listingId) {
+        const listing = await Listing.findOne({ _id: item.listingId, status: "sold", reservationOrderId: order._id }).select("categoryId");
+        if (!listing) throw new ApiError(409, "A secondhand order item could not be restored. Contact support.", "ORDER_INVENTORY_CONFLICT");
+        const categoryActive = await Category.exists({ _id: listing.categoryId, isActive: true });
+        const restoredStatus = categoryActive ? "active" : "inactive";
+        const restored = await Listing.updateOne({ _id: item.listingId, status: "sold", reservationOrderId: order._id }, {
+          $set: { status: restoredStatus, soldAt: null, reservationOrderId: null }, $inc: { __v: 1 },
+        });
+        if (restored.modifiedCount !== 1) throw new ApiError(409, "A secondhand order item could not be restored. Contact support.", "ORDER_INVENTORY_CONFLICT");
+        restoredListings.push({ listingId: item.listingId, restoredStatus });
       }
-      for (const item of order.items) {
-        if (item.fulfillmentStatus === "cancelled") continue;
-        if (item.bookId) {
-          const restored = await Book.updateOne({ _id: item.bookId }, { $inc: { stock: item.quantity, __v: 1 } }, { session });
-          if (restored.modifiedCount !== 1) throw new ApiError(409, "An order item could not be restored. Contact support.", "ORDER_INVENTORY_CONFLICT");
-        } else if (item.listingId) {
-          const categoryIsActive = await Listing.findById(item.listingId).select("categoryId").session(session);
-          if (!categoryIsActive) continue;
-          const categoryActive = await Category.exists({ _id: categoryIsActive.categoryId, isActive: true }).session(session);
-          const restored = await Listing.updateOne({ _id: item.listingId, status: "sold", reservationOrderId: order._id }, {
-            $set: { status: categoryActive ? "active" : "inactive", soldAt: null, reservationOrderId: null }, $inc: { __v: 1 },
-          }, { session });
-          if (restored.modifiedCount !== 1) throw new ApiError(409, "A secondhand order item could not be restored. Contact support.", "ORDER_INVENTORY_CONFLICT");
-        }
-        item.fulfillmentStatus = "cancelled";
-      }
-      order.status = "CANCELLED";
-      order.cancellationReason = String(req.body.reason || "").trim();
-      order.statusHistory.push({ status: "CANCELLED", actorId: req.user._id, note: order.cancellationReason });
-      await order.save({ session });
-      cancelled = order;
-    });
-    return successResponse(res, { order: publicOrder(cancelled) }, { message: "Order cancelled." });
-  } catch (error) { return next(error); }
-  finally { await session.endSession(); }
+    }
+    for (const item of order.items) item.fulfillmentStatus = "cancelled";
+    order.status = "CANCELLED";
+    order.cancellationReason = String(req.body.reason || "").trim();
+    order.statusHistory.push({ status: "CANCELLED", actorId: req.user._id, note: order.cancellationReason });
+    await order.save();
+    return successResponse(res, { order: publicOrder(order) }, { message: "Order cancelled." });
+  } catch (error) {
+    for (const { bookId, quantity } of restoredBooks.reverse()) {
+      await Book.updateOne({ _id: bookId }, { $inc: { stock: -quantity, __v: 1 } }).catch(() => {});
+    }
+    for (const { listingId, restoredStatus } of restoredListings.reverse()) {
+      await Listing.updateOne({ _id: listingId, status: restoredStatus, reservationOrderId: null }, {
+        $set: { status: "sold", soldAt: new Date(), reservationOrderId: order?._id }, $inc: { __v: 1 },
+      }).catch(() => {});
+    }
+    return next(error);
+  }
 });
 
 export default router;
