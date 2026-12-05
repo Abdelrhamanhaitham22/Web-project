@@ -10,8 +10,7 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "bootstrap-admin": "node scripts/bootstrap-admin.js",
-    "seed-catalog": "node scripts/seed-catalog.js",
-    "migrate:isbn-index": "node scripts/migrate-isbn-index.js"
+    "seed-catalog": "node scripts/seed-catalog.js"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

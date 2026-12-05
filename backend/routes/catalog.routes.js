@@ -259,9 +259,10 @@ router.post("/books/bundle", ...adminOnly, requireCsrf, validateBookBody(), vali
     if (!formats.includes("digital")) delete input.digitalAssetId;
     await validateCategoryReference(input.categoryId);
 
-    const { digitalAssetId, ...sharedInput } = input;
+    const { digitalAssetId, isbn, ...sharedInput } = input;
     const records = formats.map((format) => ({
       ...sharedInput,
+      ...(isbn && (format === "physical" || !formats.includes("physical")) ? { isbn } : {}),
       ...(format === "digital" && digitalAssetId ? { digitalAssetId } : {}),
       format,
       priceMinor: format === "digital" ? 0 : Number(req.body.physicalPriceMinor),

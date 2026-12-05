@@ -16,7 +16,7 @@ const bookSchema = new mongoose.Schema({
   priceMinor: { type: Number, required: true, min: 0, validate: Number.isInteger },
   stock: { type: Number, min: 0, default: 0, validate: Number.isInteger },
   reservedStock: { type: Number, min: 0, default: 0, validate: Number.isInteger },
-  isbn: { type: String, trim: true, uppercase: true, maxlength: 20 },
+  isbn: { type: String, trim: true, uppercase: true, maxlength: 20, sparse: true, unique: true },
   publisher: { type: String, trim: true, maxlength: 160, default: "" },
   publicationDate: { type: Date, default: null },
   digitalAssetId: { type: mongoose.Schema.Types.ObjectId, ref: "DigitalAsset", default: null, select: false },
@@ -31,7 +31,6 @@ bookSchema.index({ title: "text", author: "text" });
 bookSchema.index({ isActive: 1, categoryId: 1, priceMinor: 1 });
 bookSchema.index({ isActive: 1, createdAt: -1 });
 bookSchema.index({ isActive: 1, averageRating: -1 });
-bookSchema.index({ isbn: 1 }, { name: "isbn_lookup", sparse: true });
 
 function relatedValue(documentOrQuery, field) {
   if (documentOrQuery instanceof mongoose.Query) {
