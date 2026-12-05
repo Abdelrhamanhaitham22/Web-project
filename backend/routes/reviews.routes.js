@@ -2,7 +2,6 @@ import { Router } from "express";
 import { body, param, query } from "express-validator";
 import mongoose from "mongoose";
 import { Book } from "../models/Book.js";
-import { Order } from "../models/Order.js";
 import { Review } from "../models/Review.js";
 import { requireAuth, requireCsrf, requireRole } from "../middleware/auth.middleware.js";
 import { validateRequest } from "../middleware/validation.middleware.js";
@@ -34,18 +33,6 @@ async function recalculateRating(bookId, session) {
   await Book.updateOne({ _id: bookId }, { $set: { averageRating: rating?.average || 0, reviewCount: rating?.count || 0 }, $inc: { __v: 1 } }, { session });
 }
 
-async function requireVerifiedPurchase(userId, bookId, session) {
-  const query = Order.findOne({
-    userId,
-    items: { $elemMatch: { bookId, fulfillmentStatus: { $in: ["delivered", "completed"] } } },
-    $or: [{ paymentStatus: "PAID" }, { paymentMethod: "cod" }],
-  });
-  if (session) query.session(session);
-  const order = await query;
-  if (!order) throw new ApiError(403, "A delivered or completed order is required before reviewing this book.", "VERIFIED_PURCHASE_REQUIRED");
-  return order;
-}
-
 router.get("/books/:bookId/reviews", validateRequest([
   param("bookId").isMongoId(), query("page").optional().isInt({ min: 1 }), query("limit").optional().isInt({ min: 1, max: 50 }),
 ]), async (req, res, next) => {
@@ -64,23 +51,19 @@ router.get("/books/:bookId/reviews", validateRequest([
 router.post("/books/:bookId/reviews", ...members, requireCsrf, validateRequest([
   param("bookId").isMongoId(), body("rating").isInt({ min: 1, max: 5 }), body("comment").optional().isString().trim().isLength({ max: 1000 }),
 ]), async (req, res, next) => {
-  const session = await mongoose.startSession();
   try {
-    let created;
-    await session.withTransaction(async () => {
-      const book = await Book.findById(req.params.bookId).session(session);
-      if (!book) throw new ApiError(404, "Book not found.", "BOOK_NOT_FOUND");
-      const order = await requireVerifiedPurchase(req.user._id, book._id, session);
-      [created] = await Review.create([{
-        userId: req.user._id, bookId: book._id, orderId: order._id,
-        rating: Number(req.body.rating), comment: String(req.body.comment || "").trim(), isVisible: true,
-      }], { session });
-      await recalculateRating(book._id, session);
-    });
+    const book = await Book.findById(req.params.bookId);
+    if (!book) throw new ApiError(404, "Book not found.", "BOOK_NOT_FOUND");
+    const previous = await Review.findOne({ userId: req.user._id, bookId: book._id });
+    const created = await Review.findOneAndUpdate(
+      { userId: req.user._id, bookId: book._id },
+      { $set: { rating: Number(req.body.rating), comment: String(req.body.comment || "").trim(), isVisible: true } },
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+    );
+    await recalculateRating(book._id);
     await created.populate("userId", "fullName");
-    return successResponse(res, { review: safeReview(created) }, { status: 201, message: "Review submitted." });
+    return successResponse(res, { review: safeReview(created) }, { status: previous ? 200 : 201, message: previous ? "Review updated and published." : "Review submitted and published." });
   } catch (error) { return next(error); }
-  finally { await session.endSession(); }
 });
 
 router.get("/admin/reviews", ...admins, validateRequest([

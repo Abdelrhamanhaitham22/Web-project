@@ -32,14 +32,20 @@ function renderCart(cart) {
     if (!item.available) body.append(createTextElement("p", item.warning || "This item is unavailable. Remove it to continue.", "status-message status-message--error"));
     const controls = document.createElement("div"); controls.className = "cart-item__controls";
     if (item.itemType === "book") {
-      const quantityField = document.createElement("label"); quantityField.className = "cart-quantity";
-      quantityField.append(document.createTextNode("Quantity "));
-      const quantity = document.createElement("input"); quantity.type = "number"; quantity.min = "1"; quantity.max = "99"; quantity.value = String(item.quantity); quantity.setAttribute("aria-label", `Quantity for ${item.title}`);
-      quantity.addEventListener("change", async () => {
-        try { await apiRequest(`/cart/items/${encodeURIComponent(item.id)}`, { method: "PATCH", body: { quantity: Number(quantity.value) } }); await loadCart(); }
-        catch (error) { announce(error.message || "Could not update quantity.", true); await loadCart(); }
-      });
-      quantityField.append(quantity); controls.append(quantityField);
+      if (item.format === "digital") {
+        controls.append(createTextElement("span", "One digital copy", "badge"));
+      } else {
+        const quantityField = document.createElement("label"); quantityField.className = "cart-quantity";
+        quantityField.append(document.createTextNode("Quantity "));
+        const quantity = document.createElement("input"); quantity.type = "number"; quantity.min = "1";
+        quantity.max = String(Math.max(1, Math.min(99, item.availableStock ?? 99)));
+        quantity.step = "1"; quantity.value = String(item.quantity); quantity.setAttribute("aria-label", `Quantity for ${item.title}`);
+        quantity.addEventListener("change", async () => {
+          try { await apiRequest(`/cart/items/${encodeURIComponent(item.id)}`, { method: "PATCH", body: { quantity: Number(quantity.value) } }); await loadCart(); }
+          catch (error) { const message = error.message || "Could not update quantity."; await loadCart(); announce(message, true); }
+        });
+        quantityField.append(quantity); controls.append(quantityField);
+      }
     } else controls.append(createTextElement("span", "One copy", "badge"));
     const remove = document.createElement("button"); remove.type = "button"; remove.className = "button button--secondary"; remove.textContent = "Remove";
     remove.addEventListener("click", async () => {

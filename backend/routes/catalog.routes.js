@@ -39,7 +39,7 @@ export function publicBook(book) {
     language: book.language,
     category,
     format: book.format,
-    priceMinor: book.priceMinor,
+    priceMinor: book.format === "digital" ? 0 : book.priceMinor,
     currency: "EGP",
     stock: book.format === "physical" ? book.stock : null,
     availableStock: book.format === "physical" ? Math.max(0, book.stock - book.reservedStock) : null,
@@ -243,6 +243,51 @@ router.get("/admin/books", ...adminOnly, listValidation({ admin: true }), async 
   } catch (error) { return next(error); }
 });
 
+router.post("/books/bundle", ...adminOnly, requireCsrf, validateBookBody(), validateRequest([
+  body("formats").isArray({ min: 1, max: 2 }).custom((formats) => Array.isArray(formats) && formats.every((format) => ["physical", "digital"].includes(format)) && new Set(formats).size === formats.length),
+  body("physicalPriceMinor").if((_value, { req }) => req.body.formats?.includes("physical")).isInt({ min: 1 }),
+  body("physicalStock").if((_value, { req }) => req.body.formats?.includes("physical")).isInt({ min: 0 }),
+]), async (req, res, next) => {
+  const createdBooks = [];
+  try {
+    const { formats } = req.body;
+    const input = pickFields(req.body, bookFields);
+    if (input.isbn === "") delete input.isbn;
+    if (formats.includes("digital") && (!input.digitalAssetId || !await DigitalAsset.exists({ _id: input.digitalAssetId, bookId: null }))) {
+      throw new ApiError(400, "A digital edition needs an unassigned PDF asset.", "DIGITAL_ASSET_REQUIRED");
+    }
+    if (!formats.includes("digital")) delete input.digitalAssetId;
+    await validateCategoryReference(input.categoryId);
+
+    const { digitalAssetId, ...sharedInput } = input;
+    const records = formats.map((format) => ({
+      ...sharedInput,
+      ...(format === "digital" && digitalAssetId ? { digitalAssetId } : {}),
+      format,
+      priceMinor: format === "digital" ? 0 : Number(req.body.physicalPriceMinor),
+      stock: format === "digital" ? 0 : Number(req.body.physicalStock),
+    }));
+    createdBooks.push(...await Book.create(records));
+
+    if (formats.includes("digital")) {
+      const digitalBook = createdBooks.find((book) => book.format === "digital");
+      const linked = await DigitalAsset.updateOne({ _id: input.digitalAssetId, bookId: null }, { $set: { bookId: digitalBook._id } });
+      if (linked.modifiedCount !== 1) throw new ApiError(409, "The digital file was assigned to another book.", "DIGITAL_ASSET_IN_USE");
+    }
+    for (const book of createdBooks) {
+      await book.populate("categoryId", "name slug");
+      await recordAudit({ actorId: req.user._id, action: "catalog.book.created", resourceType: "book", resourceId: book._id, metadata: { format: book.format } });
+    }
+    return successResponse(res, { books: createdBooks.map(publicBook) }, { status: 201, message: `${createdBooks.length} book edition${createdBooks.length === 1 ? "" : "s"} created.` });
+  } catch (error) {
+    if (createdBooks.length) {
+      await Book.deleteMany({ _id: { $in: createdBooks.map((book) => book._id) } }).catch(() => {});
+      if (req.body.digitalAssetId) await DigitalAsset.updateOne({ _id: req.body.digitalAssetId, bookId: { $in: createdBooks.map((book) => book._id) } }, { $set: { bookId: null } }).catch(() => {});
+    }
+    return next(error);
+  }
+});
+
 router.post("/books", ...adminOnly, requireCsrf, validateBookBody(), async (req, res, next) => {
   try {
     const input = pickFields(req.body, bookFields);
@@ -250,6 +295,7 @@ router.post("/books", ...adminOnly, requireCsrf, validateBookBody(), async (req,
     if (input.format === "digital") {
       if (input.stock > 0) throw new ApiError(400, "Digital books do not have physical stock.", "DIGITAL_STOCK_NOT_ALLOWED");
       input.stock = 0;
+      input.priceMinor = 0;
       if (!input.digitalAssetId || !await DigitalAsset.exists({ _id: input.digitalAssetId, bookId: null })) throw new ApiError(400, "A digital book needs an unassigned PDF asset.", "DIGITAL_ASSET_REQUIRED");
     } else if (input.digitalAssetId) {
       throw new ApiError(400, "Physical books cannot use a digital download asset.", "DIGITAL_ASSET_FORMAT_MISMATCH");
@@ -293,6 +339,7 @@ router.patch("/books/:id", ...adminOnly, requireCsrf, validateRequest([param("id
       throw new ApiError(400, "Book format is fixed when the book record is created. Create a separate edition instead.", "BOOK_FORMAT_IMMUTABLE");
     }
     const nextFormat = updates.format || book.format;
+    if (nextFormat === "digital") updates.priceMinor = 0;
     const nextDigitalAssetId = updates.digitalAssetId || book.digitalAssetId;
     if (nextFormat === "digital") {
       if (!nextDigitalAssetId) throw new ApiError(400, "A digital book needs a PDF asset.", "DIGITAL_ASSET_REQUIRED");

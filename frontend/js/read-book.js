@@ -11,15 +11,15 @@ const bookId = new URLSearchParams(window.location.search).get("id");
 
 try {
   if (!bookId) throw new ApiError("Choose a book from your digital library.", { status: 404 });
-  const result = await apiRequest("/library");
-  const book = result.data.items.find((item) => item.bookId === bookId);
-  if (!book) throw new ApiError("This digital book is not in your purchased library.", { status: 403 });
+  const result = await apiRequest(`/books/${encodeURIComponent(bookId)}`);
+  const book = result.data.book;
+  if (book.format !== "digital") throw new ApiError("This book does not have a digital edition.", { status: 404 });
   document.title = `${book.title} — ReChapter`;
   document.querySelector("#reader-title").textContent = book.title;
   frame.title = `Reading ${book.title}`;
-  frame.src = `/api/v1/library/${encodeURIComponent(bookId)}/read`;
+  frame.src = `/api/v1/books/${encodeURIComponent(bookId)}/read`;
   frame.hidden = false;
-  download.href = `/api/v1/library/${encodeURIComponent(bookId)}/download`;
+  download.href = `/api/v1/books/${encodeURIComponent(bookId)}/download`;
   download.hidden = false;
   status.replaceChildren();
 } catch (error) {

@@ -195,32 +195,43 @@ function renderBookDetails(book, editions = [book]) {
   if (book.isbn) meta.append(createTextElement("span", "ISBN " + book.isbn));
   if (book.publisher) meta.append(createTextElement("span", book.publisher));
   if (book.language) meta.append(createTextElement("span", book.language));
-  const price = createTextElement("p", formatCurrency(book.priceMinor, book.currency || "EGP"), "book-detail__price");
+  const price = createTextElement("p", book.format === "digital" ? "Free PDF" : formatCurrency(book.priceMinor, book.currency || "EGP"), "book-detail__price");
   const stock = createTextElement("p", book.format === "digital" ? "Available" : book.inStock ? `${book.availableStock} in stock` : "Currently unavailable", book.inStock ? "stock-status" : "stock-status stock-status--unavailable");
   const description = createTextElement("p", book.description, "book-detail__description");
-  if (editions.length > 1) {
-    const editionField = document.createElement("div"); editionField.className = "form-field book-edition-selector";
-    const label = document.createElement("label"); label.textContent = "Choose a format";
-    const select = document.createElement("select"); select.setAttribute("aria-label", "Choose a book format");
-    for (const edition of editions) {
-      const formatName = edition.format === "digital" ? "Digital edition" : "Physical book";
-      const option = new Option(`${formatName} · ${formatCurrency(edition.priceMinor, edition.currency || "EGP")}${edition.inStock ? "" : " · Unavailable"}`, edition.id, false, edition.id === book.id);
-      select.append(option);
-    }
-    label.append(select); editionField.append(label);
-    select.addEventListener("change", () => {
-      window.location.assign(`/pages/book-details.html?id=${encodeURIComponent(select.value)}`);
-    });
-    content.append(category, title, author, meta, editionField, price, stock, description);
-  } else {
-    content.append(category, title, author, meta, price, stock, description);
-  }
+  content.append(category, title, author, meta, price, stock, description);
   if (book.averageRating > 0) {
     content.append(createTextElement("p", `★ ${book.averageRating.toFixed(1)} · ${book.reviewCount} ratings`, "book-detail__rating"));
   } else {
     content.append(createTextElement("p", "Not yet rated", "book-detail__rating"));
   }
-  if (book.inStock) {
+  if (editions.length > 1) {
+    const options = document.createElement("div"); options.className = "book-format-options";
+    options.append(createTextElement("h2", "Choose your format"));
+    for (const edition of editions) {
+      const option = document.createElement("section"); option.className = "book-format-option card";
+      const formatName = edition.format === "digital" ? "Digital edition" : "Physical book";
+      const optionPrice = edition.format === "digital" ? "Free PDF" : formatCurrency(edition.priceMinor, edition.currency || "EGP");
+      option.append(createTextElement("h3", formatName), createTextElement("p", optionPrice));
+      if (edition.format === "digital") {
+        const read = document.createElement("a"); read.className = "button button--primary";
+        read.href = `/pages/read-book.html?id=${encodeURIComponent(edition.id)}`; read.textContent = "Read PDF";
+        const download = document.createElement("a"); download.className = "button button--secondary";
+        download.href = `/api/v1/books/${encodeURIComponent(edition.id)}/download`; download.textContent = "Download PDF";
+        option.append(read, download);
+      } else if (edition.inStock) {
+        const add = document.createElement("button"); add.type = "button"; add.className = "button button--primary cart-add-button";
+        add.textContent = "Add physical book to cart"; add.dataset.cartItemType = "book"; add.dataset.cartItemId = edition.id; option.append(add);
+      } else option.append(createTextElement("p", "Currently unavailable", "stock-status stock-status--unavailable"));
+      options.append(option);
+    }
+    content.append(options);
+  } else if (book.format === "digital") {
+    const read = document.createElement("a"); read.className = "button button--primary";
+    read.href = `/pages/read-book.html?id=${encodeURIComponent(book.id)}`; read.textContent = "Read PDF for free";
+    const download = document.createElement("a"); download.className = "button button--secondary";
+    download.href = `/api/v1/books/${encodeURIComponent(book.id)}/download`; download.textContent = "Download free PDF";
+    content.append(read, download);
+  } else if (book.inStock) {
     const add = document.createElement("button"); add.type = "button"; add.className = "button button--primary cart-add-button";
     add.textContent = book.format === "digital" ? "Add digital edition to cart" : "Add to cart"; add.dataset.cartItemType = "book"; add.dataset.cartItemId = book.id;
     content.append(add);
@@ -270,8 +281,8 @@ async function loadBookReviews(bookId, book, editions = [book]) {
     const result = await apiRequest(`/books/${encodeURIComponent(bookId)}/reviews?limit=20`);
     list.replaceChildren();
     const average = book.averageRating > 0 ? `★ ${book.averageRating.toFixed(1)} · ` : "";
-    summary.replaceChildren(createTextElement("p", `${average}${book.reviewCount} ${book.reviewCount === 1 ? "verified review" : "verified reviews"}.`, "book-detail__rating"));
-    if (!result.data.length) list.append(createEmptyState("No reviews yet", "A verified buyer can leave the first review after delivery."));
+    summary.replaceChildren(createTextElement("p", `${average}${book.reviewCount} ${book.reviewCount === 1 ? "reader review" : "reader reviews"}.`, "book-detail__rating"));
+    if (!result.data.length) list.append(createEmptyState("No reviews yet", "Sign in to share the first reader review."));
     for (const review of result.data) {
       const card = document.createElement("article"); card.className = "review-card card";
       const heading = document.createElement("div"); heading.className = "order-card__header";

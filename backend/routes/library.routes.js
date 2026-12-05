@@ -11,6 +11,20 @@ import { successResponse } from "../utils/ApiResponse.js";
 const router = Router();
 const memberOnly = [requireAuth, requireRole("buyer", "seller")];
 
+async function sendBookPdf(req, res, next, { download = false } = {}) {
+  try {
+    const book = await Book.findOne({ _id: req.params.bookId, format: "digital", isActive: true }).select("+digitalAssetId title");
+    if (!book?.digitalAssetId) throw new ApiError(404, "Digital file is unavailable.", "DIGITAL_ASSET_NOT_FOUND");
+    const asset = await DigitalAsset.findById(book.digitalAssetId).select("+storagePath originalName");
+    if (!asset) throw new ApiError(404, "Digital file is unavailable.", "DIGITAL_ASSET_NOT_FOUND");
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    if (download) return res.download(asset.storagePath, asset.originalName, (error) => { if (error && !res.headersSent) next(error); });
+    res.setHeader("Content-Disposition", "inline; filename=\"ReChapter-book.pdf\"");
+    return res.sendFile(asset.storagePath, (error) => { if (error && !res.headersSent) next(error); });
+  } catch (error) { return next(error); }
+}
+
 router.get("/library", ...memberOnly, async (req, res, next) => {
   try {
     const orders = await Order.find({
@@ -45,6 +59,9 @@ router.get("/library/:bookId/read", ...memberOnly, validateRequest([param("bookI
     return res.sendFile(asset.storagePath, (error) => { if (error && !res.headersSent) next(error); });
   } catch (error) { return next(error); }
 });
+
+router.get("/books/:bookId/read", validateRequest([param("bookId").isMongoId()]), (req, res, next) => sendBookPdf(req, res, next));
+router.get("/books/:bookId/download", validateRequest([param("bookId").isMongoId()]), (req, res, next) => sendBookPdf(req, res, next, { download: true }));
 
 router.get("/library/:bookId/download", ...memberOnly, validateRequest([param("bookId").isMongoId()]), async (req, res, next) => {
   try {

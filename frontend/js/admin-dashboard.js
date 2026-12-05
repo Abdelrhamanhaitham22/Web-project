@@ -82,11 +82,24 @@ function setBookForm(book = null) {
   const form = document.querySelector("#admin-book-form"); form.reset(); form.elements.bookId.value = book?.id || "";
   form.elements.language.value = book?.language || "English"; form.elements.stock.value = String(book?.stock ?? 0);
   document.querySelector("#admin-book-form-title").textContent = book ? "Edit book" : "Add a book";
-  if (!book) { form.elements.format.disabled = false; form.elements.isActive.value = "true"; return; }
+  const formatOptions = [...form.querySelectorAll("input[name='formats']")];
+  for (const option of formatOptions) { option.checked = book ? option.value === book.format : option.value === "physical"; option.disabled = Boolean(book); }
+  if (!book) { form.elements.isActive.value = "true"; syncBookFormatFields(); return; }
   for (const key of ["title", "author", "categoryId", "isbn", "publisher", "description"]) form.elements[key].value = book[key] || "";
-  form.elements.price.value = (book.priceMinor / 100).toFixed(2); form.elements.format.value = book.format;
-  form.elements.format.disabled = true;
+  form.elements.price.value = book.format === "digital" ? "0" : (book.priceMinor / 100).toFixed(2);
   form.elements.stock.value = String(book.stock || 0); form.elements.isActive.value = String(book.isActive);
+  syncBookFormatFields();
+}
+
+function syncBookFormatFields() {
+  const form = document.querySelector("#admin-book-form");
+  const selected = [...form.querySelectorAll("input[name='formats']:checked")].map((option) => option.value);
+  const physical = selected.includes("physical"); const digital = selected.includes("digital");
+  const editing = Boolean(form.elements.bookId.value);
+  if (!physical) { form.elements.price.value = "0"; form.elements.stock.value = "0"; }
+  form.elements.price.disabled = !physical; form.elements.price.required = physical;
+  form.elements.stock.disabled = !physical; form.elements.stock.required = physical;
+  form.elements.digitalFile.required = digital && !editing;
 }
 
 async function loadBooks() {
@@ -113,9 +126,7 @@ async function loadBooks() {
 }
 
 document.querySelector("#admin-book-reset").addEventListener("click", () => setBookForm());
-document.querySelector("#admin-book-format").addEventListener("change", (event) => {
-  if (event.currentTarget.value === "digital") document.querySelector("#admin-book-stock").value = "0";
-});
+document.querySelectorAll("#admin-book-form input[name='formats']").forEach((checkbox) => checkbox.addEventListener("change", syncBookFormatFields));
 document.querySelector("#admin-book-form").addEventListener("submit", async (event) => {
   event.preventDefault(); const form = event.currentTarget; if (!form.reportValidity()) return;
   bookNotice.replaceChildren();
@@ -123,10 +134,15 @@ document.querySelector("#admin-book-form").addEventListener("submit", async (eve
   const uploaded = [];
   let uploadedDigital = null;
   try {
+    const formats = [...form.querySelectorAll("input[name='formats']:checked")].map((option) => option.value);
+    if (!formats.length) throw new Error("Select at least one format.");
+    const digitalSelected = formats.includes("digital");
+    const physicalSelected = formats.includes("physical");
     const body = {
       title: form.elements.title.value.trim(), author: form.elements.author.value.trim(), description: form.elements.description.value.trim(),
-      language: form.elements.language.value.trim(), categoryId: form.elements.categoryId.value, priceMinor: Math.round(Number(form.elements.price.value) * 100),
-      stock: form.elements.format.value === "digital" ? 0 : Number(form.elements.stock.value), format: form.elements.format.value,
+      language: form.elements.language.value.trim(), categoryId: form.elements.categoryId.value,
+      priceMinor: physicalSelected ? Math.round(Number(form.elements.price.value) * 100) : 0,
+      stock: physicalSelected ? Number(form.elements.stock.value) : 0, format: physicalSelected ? "physical" : "digital",
       isbn: form.elements.isbn.value.trim(), publisher: form.elements.publisher.value.trim(), isActive: form.elements.isActive.value === "true",
     };
     const files = [...form.elements.images.files];
@@ -138,17 +154,22 @@ document.querySelector("#admin-book-form").addEventListener("submit", async (eve
     }
     const digitalFile = form.elements.digitalFile.files[0];
     if (digitalFile) {
-      if (form.elements.format.value !== "digital") throw new Error("Select Digital format before adding a PDF.");
+      if (!digitalSelected) throw new Error("Select the Digital format before adding a PDF.");
       if (digitalFile.size > 50 * 1024 * 1024) throw new Error("Digital PDF files must be 50 MB or smaller.");
       const payload = new FormData(); payload.append("file", digitalFile, digitalFile.name);
       const response = await apiRequest("/uploads/digital", { method: "POST", body: payload }); uploadedDigital = response.data.asset;
       body.digitalAssetId = uploadedDigital.id;
     }
-    if (form.elements.format.value === "digital" && !form.elements.bookId.value && !digitalFile) throw new Error("Upload the digital book PDF before creating a digital title.");
+    if (digitalSelected && !form.elements.bookId.value && !digitalFile) throw new Error("Upload the digital book PDF before adding the Digital format.");
     if (form.elements.bookId.value) {
       delete body.format;
       await apiRequest(`/books/${encodeURIComponent(form.elements.bookId.value)}`, { method: "PATCH", body });
-    } else await apiRequest("/books", { method: "POST", body });
+    } else {
+      body.formats = formats;
+      body.physicalPriceMinor = Math.round(Number(form.elements.price.value) * 100);
+      body.physicalStock = Number(form.elements.stock.value);
+      await apiRequest("/books/bundle", { method: "POST", body });
+    }
     uploaded.length = 0;
     uploadedDigital = null;
     announceBook("Book saved to the catalog."); setBookForm();
