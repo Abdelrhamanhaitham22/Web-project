@@ -19,6 +19,9 @@
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
   color: var(--color-primary);
   font-size: 1.25rem;
   font-weight: 800;
@@ -26,15 +29,11 @@
   text-decoration: none;
 }
 
-.brand__mark {
-  display: inline-grid;
-  width: 2rem;
-  height: 2rem;
-  margin-right: 0.45rem;
-  place-items: center;
-  border-radius: 0.65rem 0.65rem 0.65rem 0.2rem;
-  background: var(--color-secondary);
-  color: #fff;
+.brand__icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.65rem;
+  object-fit: cover;
 }
 
 .site-nav {

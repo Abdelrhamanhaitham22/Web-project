@@ -49,7 +49,7 @@ export function createBookImage(image, title, className = "") {
     placeholder.className = `${className} book-cover-placeholder`.trim();
     placeholder.setAttribute("role", "img");
     placeholder.setAttribute("aria-label", element.alt);
-    placeholder.textContent = "C&Co.";
+    placeholder.textContent = "ReChapter";
     return placeholder;
   }
 
@@ -61,9 +61,12 @@ export function renderHeader(container) {
   wrapper.className = "page-shell site-header__inner";
 
   const brand = createLink("", "/", "brand");
-  const mark = createText("span", "C", "brand__mark");
+  const mark = document.createElement("img");
+  mark.src = "/assets/rechapter-icon.png";
+  mark.alt = "";
+  mark.className = "brand__icon";
   mark.setAttribute("aria-hidden", "true");
-  brand.append(mark, document.createTextNode("Chapter & Co."));
+  brand.append(mark, document.createTextNode("ReChapter"));
 
   const nav = document.createElement("nav");
   nav.className = "site-nav";
@@ -87,8 +90,8 @@ export function renderFooter(container) {
   const wrapper = document.createElement("div");
   wrapper.className = "page-shell site-footer__inner";
   wrapper.append(
-    createText("p", "Chapter & Co. — books for every chapter."),
-    createText("p", "© " + new Date().getFullYear() + " Chapter & Co."),
+    createText("p", "Every book deserves another chapter."),
+    createText("p", "© " + new Date().getFullYear() + " ReChapter"),
   );
   container.className = "site-footer";
   container.replaceChildren(wrapper);

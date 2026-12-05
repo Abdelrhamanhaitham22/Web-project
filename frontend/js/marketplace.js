@@ -110,7 +110,7 @@ if (filters) {
 
 function renderListingDetails(listing) {
   const root = document.querySelector("#listing-detail");
-  document.title = `${listing.title} — Chapter & Co.`;
+  document.title = `${listing.title} — ReChapter`;
   const card = document.createElement("article"); card.className = "listing-detail card";
   const gallery = document.createElement("div"); gallery.className = "listing-detail__gallery";
   for (const image of listing.images) gallery.append(createBookImage(image, listing.title, "listing-detail__image"));
@@ -118,7 +118,7 @@ function renderListingDetails(listing) {
   const eyebrow = createTextElement("p", `${listing.conditionLabel} · ${listing.category?.name || "Pre-loved book"}`, "eyebrow");
   const title = createTextElement("h1", listing.title); const author = createTextElement("p", `by ${listing.author}`, "book-detail__author");
   const price = createTextElement("p", formatCurrency(listing.priceMinor, listing.currency || "EGP"), "book-detail__price");
-  const seller = createTextElement("p", `Listed by ${listing.seller?.displayName || "a Chapter & Co. reader"}`, "listing-card__seller");
+  const seller = createTextElement("p", `Listed by ${listing.seller?.displayName || "a ReChapter reader"}`, "listing-card__seller");
   const score = createTextElement("p", `Condition estimate: ${listing.conditionScore}/100 · ${listing.conditionLabel}`, "condition-score");
   const descriptionTitle = createTextElement("h2", "About this copy"); const description = createTextElement("p", listing.description, "book-detail__description");
   content.append(eyebrow, title, author, price, seller, score, descriptionTitle, description);

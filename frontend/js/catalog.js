@@ -171,7 +171,7 @@ if (catalogForm) {
 function renderBookDetails(book) {
   const root = document.querySelector("#book-detail");
   if (!root) return;
-  document.title = `${book.title} — Chapter & Co.`;
+  document.title = `${book.title} — ReChapter`;
 
   const section = document.createElement("article");
   section.className = "book-detail card";
