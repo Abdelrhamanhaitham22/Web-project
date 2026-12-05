@@ -15,7 +15,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { successResponse } from "../utils/ApiResponse.js";
 
 const router = Router();
-const stripeReady = () => env.stripeSecretKey.startsWith("sk_test_") && Boolean(env.stripeWebhookSecret);
+const stripeReady = () => /^sk_(?:test|live)_/.test(env.stripeSecretKey) && Boolean(env.stripeWebhookSecret);
 const now = () => new Date();
 
 function stripeSignatureValid(rawBody, signature) {

@@ -127,9 +127,8 @@ export function createBookCard(book) {
   link.append(content);
   const add = document.createElement("button");
   add.type = "button"; add.className = "button button--primary cart-add-button";
-  if (book.format === "digital") { add.textContent = "Digital checkout coming soon"; add.disabled = true; }
-  else if (!book.inStock) { add.textContent = "Currently unavailable"; add.disabled = true; }
-  else { add.textContent = "Add to cart"; add.dataset.cartItemType = "book"; add.dataset.cartItemId = book.id; }
+  if (!book.inStock) { add.textContent = "Currently unavailable"; add.disabled = true; }
+  else { add.textContent = book.format === "digital" ? "Add digital edition to cart" : "Add to cart"; add.dataset.cartItemType = "book"; add.dataset.cartItemId = book.id; }
   const wishlist = document.createElement("button"); wishlist.type = "button"; wishlist.className = "button button--secondary wishlist-toggle"; wishlist.textContent = "Save";
   wishlist.dataset.wishlistItemType = "book"; wishlist.dataset.wishlistItemId = book.id;
   card.append(link, add, wishlist);

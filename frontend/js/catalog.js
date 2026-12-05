@@ -168,7 +168,7 @@ if (catalogForm) {
   loadCategories().finally(() => loadCatalog(new URLSearchParams(window.location.search)));
 }
 
-function renderBookDetails(book) {
+function renderBookDetails(book, editions = [book]) {
   const root = document.querySelector("#book-detail");
   if (!root) return;
   document.title = `${book.title} — ReChapter`;
@@ -198,15 +198,31 @@ function renderBookDetails(book) {
   const price = createTextElement("p", formatCurrency(book.priceMinor, book.currency || "EGP"), "book-detail__price");
   const stock = createTextElement("p", book.format === "digital" ? "Available" : book.inStock ? `${book.availableStock} in stock` : "Currently unavailable", book.inStock ? "stock-status" : "stock-status stock-status--unavailable");
   const description = createTextElement("p", book.description, "book-detail__description");
-  content.append(category, title, author, meta, price, stock, description);
+  if (editions.length > 1) {
+    const editionField = document.createElement("div"); editionField.className = "form-field book-edition-selector";
+    const label = document.createElement("label"); label.textContent = "Choose a format";
+    const select = document.createElement("select"); select.setAttribute("aria-label", "Choose a book format");
+    for (const edition of editions) {
+      const formatName = edition.format === "digital" ? "Digital edition" : "Physical book";
+      const option = new Option(`${formatName} · ${formatCurrency(edition.priceMinor, edition.currency || "EGP")}${edition.inStock ? "" : " · Unavailable"}`, edition.id, false, edition.id === book.id);
+      select.append(option);
+    }
+    label.append(select); editionField.append(label);
+    select.addEventListener("change", () => {
+      window.location.assign(`/pages/book-details.html?id=${encodeURIComponent(select.value)}`);
+    });
+    content.append(category, title, author, meta, editionField, price, stock, description);
+  } else {
+    content.append(category, title, author, meta, price, stock, description);
+  }
   if (book.averageRating > 0) {
     content.append(createTextElement("p", `★ ${book.averageRating.toFixed(1)} · ${book.reviewCount} ratings`, "book-detail__rating"));
   } else {
     content.append(createTextElement("p", "Not yet rated", "book-detail__rating"));
   }
-  if (book.inStock && book.format === "physical") {
+  if (book.inStock) {
     const add = document.createElement("button"); add.type = "button"; add.className = "button button--primary cart-add-button";
-    add.textContent = "Add to cart"; add.dataset.cartItemType = "book"; add.dataset.cartItemId = book.id;
+    add.textContent = book.format === "digital" ? "Add digital edition to cart" : "Add to cart"; add.dataset.cartItemType = "book"; add.dataset.cartItemId = book.id;
     content.append(add);
   }
   const save = document.createElement("button"); save.type = "button"; save.className = "button button--secondary wishlist-toggle";
@@ -226,8 +242,13 @@ async function loadBookDetails() {
   root.replaceChildren(createLoadingState("Loading book details"));
   try {
     const result = await apiRequest(`/books/${encodeURIComponent(bookId)}`);
-    renderBookDetails(result.data.book);
-    await loadBookReviews(bookId, result.data.book);
+    let editions = [result.data.book];
+    try {
+      const editionResult = await apiRequest(`/books/${encodeURIComponent(bookId)}/editions`);
+      editions = editionResult.data.editions;
+    } catch {}
+    renderBookDetails(result.data.book, editions);
+    await loadBookReviews(bookId, result.data.book, editions);
     const related = document.querySelector("#related-books");
     try {
       const relatedResult = await apiRequest(`/books/${encodeURIComponent(bookId)}/related`);
@@ -241,7 +262,7 @@ async function loadBookDetails() {
   }
 }
 
-async function loadBookReviews(bookId, book) {
+async function loadBookReviews(bookId, book, editions = [book]) {
   const list = document.querySelector("#review-list"); const summary = document.querySelector("#review-summary"); const form = document.querySelector("#review-form");
   if (!list) return;
   list.replaceChildren(createLoadingState("Loading reader reviews"));
@@ -269,8 +290,8 @@ async function loadBookReviews(bookId, book) {
       await apiRequest(`/books/${encodeURIComponent(bookId)}/reviews`, { method: "POST", body: { rating: Number(form.elements.rating.value), comment: form.elements.comment.value.trim() } });
       form.reset();
       const refreshed = await apiRequest(`/books/${encodeURIComponent(bookId)}`);
-      renderBookDetails(refreshed.data.book);
-      await loadBookReviews(bookId, refreshed.data.book);
+      renderBookDetails(refreshed.data.book, editions);
+      await loadBookReviews(bookId, refreshed.data.book, editions);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) { window.location.assign("/pages/login.html?returnTo=" + encodeURIComponent(window.location.pathname + window.location.search)); return; }
       const message = createTextElement("p", error.message || "Review could not be submitted.", "status-message status-message--error"); message.setAttribute("role", "alert"); form.prepend(message);

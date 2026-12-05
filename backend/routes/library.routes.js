@@ -28,6 +28,24 @@ router.get("/library", ...memberOnly, async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+router.get("/library/:bookId/read", ...memberOnly, validateRequest([param("bookId").isMongoId()]), async (req, res, next) => {
+  try {
+    const entitlement = await Order.exists({
+      userId: req.user._id, paymentStatus: "PAID", status: { $nin: ["CANCELLED", "EXPIRED"] },
+      items: { $elemMatch: { bookId: req.params.bookId, format: "digital" } },
+    });
+    if (!entitlement) throw new ApiError(403, "A paid digital-book purchase is required.", "DIGITAL_PURCHASE_REQUIRED");
+    const book = await Book.findOne({ _id: req.params.bookId, format: "digital" }).select("+digitalAssetId");
+    if (!book?.digitalAssetId) throw new ApiError(404, "Digital file is unavailable.", "DIGITAL_ASSET_NOT_FOUND");
+    const asset = await DigitalAsset.findById(book.digitalAssetId).select("+storagePath");
+    if (!asset) throw new ApiError(404, "Digital file is unavailable.", "DIGITAL_ASSET_NOT_FOUND");
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Disposition", "inline; filename=\"ReChapter-book.pdf\"");
+    return res.sendFile(asset.storagePath, (error) => { if (error && !res.headersSent) next(error); });
+  } catch (error) { return next(error); }
+});
+
 router.get("/library/:bookId/download", ...memberOnly, validateRequest([param("bookId").isMongoId()]), async (req, res, next) => {
   try {
     const entitlement = await Order.exists({

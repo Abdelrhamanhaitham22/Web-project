@@ -30,7 +30,7 @@ Start-Process -FilePath $mongoBin -ArgumentList ('--dbpath "' + $mongoDb + '" --
 npm --prefix backend run dev
 ```
 
-Stripe is optional. For online checkout set a Stripe test secret beginning `sk_test_` and the webhook signing secret in `backend/.env`, then point Stripe CLI or a test webhook endpoint at `/api/v1/payments/stripe/webhook`. The reservation worker releases expired inventory every minute. Never use live keys in local development, and configure HTTPS, durable private file storage, a managed replica set, secret management, and tested backups before production.
+Stripe is optional. For local online-checkout testing, use a Stripe test secret beginning `sk_test_` and its webhook signing secret. Production can use a Stripe live secret beginning `sk_live_` with the matching live webhook signing secret. Point the webhook at `/api/v1/payments/stripe/webhook`. Digital books require online payment; physical books can use cash on delivery or online payment. The reservation worker releases expired inventory every minute. Never use live keys in local development, and configure HTTPS, durable private file storage, a managed replica set, secret management, and tested backups before production.
 
 ## Seed data and administrator bootstrap
 

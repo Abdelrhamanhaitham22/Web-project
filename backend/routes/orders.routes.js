@@ -173,7 +173,7 @@ router.post("/checkout/preview", ...buyerOnly, requireCsrf, validateRequest([
     const view = await cartView(cart, req.user._id);
     const warnings = [...view.warnings];
     if (req.body.paymentMethod === "cod" && view.items.some((item) => item.format === "digital")) warnings.push({ code: "DIGITAL_COD_UNAVAILABLE", message: "Digital books require online payment." });
-    if (req.body.paymentMethod === "stripe" && !(env.stripeSecretKey.startsWith("sk_test_") && env.stripeWebhookSecret)) warnings.push({ code: "STRIPE_UNAVAILABLE", message: "Online payment is not configured yet." });
+    if (req.body.paymentMethod === "stripe" && !(/^sk_(?:test|live)_/.test(env.stripeSecretKey) && env.stripeWebhookSecret)) warnings.push({ code: "STRIPE_UNAVAILABLE", message: "Online payment is not configured yet." });
     if (view.items.some((item) => item.format === "physical" || item.itemType === "listing") && !address) warnings.push({ code: "ADDRESS_REQUIRED", message: "Choose a saved shipping address for physical books." });
     const physicalItems = view.items.some((item) => item.available && item.format === "physical");
     const shippingCostMinor = physicalItems ? env.shippingCostMinor : 0;

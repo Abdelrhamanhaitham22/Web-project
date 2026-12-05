@@ -37,6 +37,12 @@
 .stock-status, .book-detail__rating { color: var(--color-success); font-weight: 750; }
 .stock-status--unavailable { color: var(--color-danger); }
 .book-detail__description { margin-top: 1.5rem; color: var(--color-text); white-space: pre-line; }
+.book-edition-selector { max-width: 24rem; margin-block: 1.25rem; }
+.reader-page { padding-block: 2rem 4rem; }
+.reader-page h1 { margin-block: 1rem; font-size: clamp(2rem, 4vw, 3rem); }
+.reader-page iframe { display: block; width: 100%; height: min(78vh, 68rem); margin-block: 1.5rem; border: 1px solid var(--color-border); border-radius: var(--radius-small); background: #fff; }
+.reader-page iframe[hidden] { display: none; }
+.reader-page > .button { margin-top: 1rem; }
 .listing-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); padding: clamp(1.25rem, 5vw, 3rem); }
 .listing-detail__gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 0.8rem; }
 .listing-detail__gallery > :first-child { grid-column: 1 / -1; }

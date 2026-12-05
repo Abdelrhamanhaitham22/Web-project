@@ -16,8 +16,10 @@ async function loadLibrary() {
     for (const item of response.data.items) {
       const card = document.createElement("article"); card.className = "product-card card";
       card.append(createBookImage(item.image, item.title, "product-card__image"), createTextElement("h2", item.title), createTextElement("p", item.author));
-      const link = document.createElement("a"); link.className = "button button--primary"; link.href = `/api/v1/library/${encodeURIComponent(item.bookId)}/download`; link.textContent = "Download PDF";
-      card.append(link); root.append(card);
+      const actions = document.createElement("div"); actions.className = "button-row";
+      const read = document.createElement("a"); read.className = "button button--primary"; read.href = `/pages/read-book.html?id=${encodeURIComponent(item.bookId)}`; read.textContent = "Read online";
+      const download = document.createElement("a"); download.className = "button button--secondary"; download.href = `/api/v1/library/${encodeURIComponent(item.bookId)}/download`; download.textContent = "Download PDF";
+      actions.append(read, download); card.append(actions); root.append(card);
     }
     announce(`${response.data.items.length} digital ${response.data.items.length === 1 ? "book" : "books"} in your library.`);
   } catch (error) {

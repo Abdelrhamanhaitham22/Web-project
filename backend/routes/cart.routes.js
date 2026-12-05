@@ -92,11 +92,11 @@ router.post("/cart/items", ...buyerOnly, requireCsrf, validateRequest([
   try {
     const quantity = Number(req.body.quantity || 1);
     const id = req.body.itemType === "book" ? req.body.bookId : req.body.listingId;
-    await loadCurrentItem(req.body.itemType, id, quantity, req.user._id);
+    const currentItem = await loadCurrentItem(req.body.itemType, id, quantity, req.user._id);
     const cart = await getOrCreateCart(req.user._id);
     const existing = cart.items.find((item) => String(req.body.itemType === "book" ? item.bookId : item.listingId) === String(id));
     if (existing) {
-      if (req.body.itemType === "listing") existing.quantity = 1;
+      if (req.body.itemType === "listing" || currentItem.format === "digital") existing.quantity = 1;
       else existing.quantity += quantity;
       await loadCurrentItem(req.body.itemType, id, existing.quantity, req.user._id);
     } else {

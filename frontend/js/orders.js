@@ -26,7 +26,9 @@ async function initializeCheckout() {
   const form = document.querySelector("#checkout-form"); if (!form) return;
   const region = document.querySelector("#checkout-status"); const selector = form.elements.addressId; const paymentSelector = form.elements.paymentMethod;
   const summary = document.querySelector("#checkout-summary"); const place = document.querySelector("#place-order");
+  const addressField = selector.closest(".form-field");
   let canPlaceOrder = false;
+  let requiresAddress = true;
   let idempotencyKey = crypto.randomUUID();
   const login = () => window.location.replace("/pages/login.html?returnTo=" + encodeURIComponent("/pages/checkout.html"));
 
@@ -39,11 +41,6 @@ async function initializeCheckout() {
     }
     const defaultAddress = result.data.addresses.find((address) => address.isDefault) || result.data.addresses[0];
     if (defaultAddress) selector.value = defaultAddress._id;
-    else {
-      document.querySelector("#checkout-address-note").append(createTextElement("p", "Add a shipping address in your profile before checkout."));
-      const link = document.createElement("a"); link.href = "/pages/profile.html"; link.className = "button button--secondary"; link.textContent = "Manage addresses";
-      document.querySelector("#checkout-address-note").append(link);
-    }
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) { login(); return; }
     announce(region, error.message || "Could not load your saved addresses.", true); return;
@@ -51,16 +48,18 @@ async function initializeCheckout() {
 
   async function previewCheckout(event) {
     event?.preventDefault(); canPlaceOrder = false; place.disabled = true;
-    if (!selector.value) { announce(region, "Choose a saved delivery address first.", true); return; }
+    if (requiresAddress && !selector.value) { announce(region, "Choose a saved delivery address first.", true); return; }
     const previewButton = document.querySelector("#preview-checkout"); previewButton.disabled = true; previewButton.textContent = "Checking…";
     try {
       const method = paymentSelector.value;
       const result = await apiRequest("/checkout/preview", { method: "POST", body: { addressId: selector.value || undefined, paymentMethod: method } });
       const data = result.data; summary.replaceChildren(createTextElement("h2", "Order summary"));
       const address = data.address;
-      const addressBox = document.createElement("div"); addressBox.className = "checkout-address";
-      addressBox.append(createTextElement("strong", address.fullName), createTextElement("p", [address.street, address.buildingNumber, address.apartmentNumber, address.city, address.governorate, address.country, address.phone].filter(Boolean).join(", ")));
-      summary.append(addressBox);
+      if (address) {
+        const addressBox = document.createElement("div"); addressBox.className = "checkout-address";
+        addressBox.append(createTextElement("strong", address.fullName), createTextElement("p", [address.street, address.buildingNumber, address.apartmentNumber, address.city, address.governorate, address.country, address.phone].filter(Boolean).join(", ")));
+        summary.append(addressBox);
+      } else summary.append(createTextElement("p", "Digital delivery · available in your library after payment."));
       const items = document.createElement("div"); items.className = "checkout-items";
       for (const item of data.items) {
         const row = document.createElement("div"); row.className = "summary-line";
@@ -87,7 +86,7 @@ async function initializeCheckout() {
   const invalidatePreview = () => { canPlaceOrder = false; place.disabled = true; announce(region, "Review the updated checkout details before continuing."); };
   selector.addEventListener("change", invalidatePreview); paymentSelector.addEventListener("change", invalidatePreview);
   place.addEventListener("click", async () => {
-    if (!canPlaceOrder || !selector.value) return;
+    if (!canPlaceOrder || (requiresAddress && !selector.value)) return;
     place.disabled = true; place.textContent = "Placing order…";
     try {
       if (paymentSelector.value === "stripe") {
@@ -103,7 +102,30 @@ async function initializeCheckout() {
       place.textContent = "Place order";
     }
   });
-  if (selector.value) previewCheckout();
+  try {
+    const cartResult = await apiRequest("/cart");
+    const items = cartResult.data.items;
+    const hasDigital = items.some((item) => item.available && item.format === "digital");
+    const hasPhysical = items.some((item) => item.available && item.format === "physical");
+    requiresAddress = hasPhysical;
+    addressField.hidden = !requiresAddress;
+    if (hasDigital) {
+      paymentSelector.value = "stripe";
+      const codOption = [...paymentSelector.options].find((option) => option.value === "cod");
+      if (codOption) codOption.disabled = true;
+      if (!hasPhysical) selector.value = "";
+      if (hasPhysical) announce(region, "This cart contains a digital book, so pay online. A delivery address is still needed for physical books.");
+    }
+    if (requiresAddress && !selector.value) {
+      document.querySelector("#checkout-address-note").append(createTextElement("p", "Add a shipping address in your profile before checkout."));
+      const link = document.createElement("a"); link.href = "/pages/profile.html"; link.className = "button button--secondary"; link.textContent = "Manage addresses";
+      document.querySelector("#checkout-address-note").append(link);
+    }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) { login(); return; }
+    announce(region, error.message || "Could not load your cart.", true); return;
+  }
+  previewCheckout();
 }
 
 function orderCard(order) {
@@ -115,7 +137,7 @@ function orderCard(order) {
   const date = new Date(order.createdAt).toLocaleDateString();
   card.append(top, createTextElement("p", `Placed ${date} · ${order.items.length} ${order.items.length === 1 ? "item" : "items"}`));
   const summary = document.createElement("div"); summary.className = "summary-line";
-  summary.append(createTextElement("span", `Cash on delivery · ${statusName(order.paymentStatus)}`), createTextElement("strong", formatCurrency(order.totalMinor, order.currency)));
+  summary.append(createTextElement("span", `${order.paymentMethod === "stripe" ? "Online card" : "Cash on delivery"} · ${statusName(order.paymentStatus)}`), createTextElement("strong", formatCurrency(order.totalMinor, order.currency)));
   const link = document.createElement("a"); link.href = `/pages/order-details.html?id=${encodeURIComponent(order.id)}`; link.className = "button button--secondary"; link.textContent = "Order details";
   card.append(summary, link); return card;
 }

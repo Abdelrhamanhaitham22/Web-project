@@ -215,6 +215,19 @@ router.get("/books/:id/related", validateRequest([param("id").isMongoId()]), asy
   } catch (error) { return next(error); }
 });
 
+router.get("/books/:id/editions", validateRequest([param("id").isMongoId()]), async (req, res, next) => {
+  try {
+    const book = await Book.findOne({ _id: req.params.id, isActive: true });
+    if (!book) throw new ApiError(404, "Book not found.", "BOOK_NOT_FOUND");
+    const editions = await Book.find({
+      isActive: true,
+      title: { $regex: `^${escapeRegex(book.title)}$`, $options: "i" },
+      author: { $regex: `^${escapeRegex(book.author)}$`, $options: "i" },
+    }).populate("categoryId", "name slug").sort({ format: 1, priceMinor: 1 });
+    return successResponse(res, { editions: editions.map(publicBook) });
+  } catch (error) { return next(error); }
+});
+
 router.get("/books/:id", validateRequest([param("id").isMongoId()]), async (req, res, next) => {
   try {
     const book = await Book.findOne({ _id: req.params.id, isActive: true }).populate("categoryId", "name slug");
