@@ -128,15 +128,19 @@ async function loadProfile() {
     profileForm.elements.email.value = currentUser.email;
     profileForm.elements.phone.value = currentUser.phone || "";
     renderAddresses(currentUser.addresses || []);
-    const sellerButton = document.querySelector("#seller-button");
+    const roleSummary = document.querySelector("#role-summary");
+    const roleSwitchButton = document.querySelector("#role-switch-button");
     const sellerDashboardLink = document.querySelector("#seller-dashboard-link");
     const adminDashboardLink = document.querySelector("#admin-dashboard-link");
-    if (currentUser.role === "seller") {
-      sellerButton.textContent = "Seller account active";
-      sellerButton.disabled = true;
-      sellerDashboardLink.hidden = false;
+    if (currentUser.role === "admin") {
+      roleSummary.textContent = "Administrator account";
+      adminDashboardLink.hidden = false;
+    } else {
+      roleSummary.textContent = `Current mode: ${currentUser.role === "seller" ? "Seller" : "Buyer"}`;
+      roleSwitchButton.textContent = currentUser.role === "seller" ? "Switch to buyer mode" : "Switch to seller mode";
+      roleSwitchButton.hidden = false;
+      sellerDashboardLink.hidden = currentUser.role !== "seller";
     }
-    if (currentUser.role === "admin") { sellerButton.hidden = true; adminDashboardLink.hidden = false; }
   } catch {
     window.location.replace("/pages/login.html?returnTo=" + encodeURIComponent("/pages/profile.html"));
   }
@@ -167,18 +171,20 @@ addressForm?.addEventListener("submit", async (event) => {
   } catch (error) { showApiErrors(addressForm, error); }
 });
 
-document.querySelector("#seller-button")?.addEventListener("click", async (event) => {
-  event.currentTarget.disabled = true;
+document.querySelector("#role-switch-button")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
   try {
-    const result = await apiRequest("/users/become-seller", { method: "POST", body: {} });
+    const role = currentUser.role === "seller" ? "buyer" : "seller";
+    const result = await apiRequest("/users/role", { method: "PATCH", body: { role } });
     currentUser = result.data.user;
-    event.currentTarget.textContent = "Seller account active";
-    document.querySelector("#seller-dashboard-link").hidden = false;
-    announce(result.message || "Seller account activated.", "success");
+    document.querySelector("#role-summary").textContent = `Current mode: ${role === "seller" ? "Seller" : "Buyer"}`;
+    button.textContent = role === "seller" ? "Switch to buyer mode" : "Switch to seller mode";
+    document.querySelector("#seller-dashboard-link").hidden = role !== "seller";
+    announce(result.message || `Switched to ${role} mode.`, "success");
   } catch (error) {
-    event.currentTarget.disabled = false;
     announce(error.message, "error");
-  }
+  } finally { button.disabled = false; }
 });
 
 document.querySelector("#logout-button")?.addEventListener("click", async (event) => {

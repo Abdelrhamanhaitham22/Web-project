@@ -28,11 +28,13 @@ router.post("/auth/register", credentialLimiter, validateRequest([
   body("fullName").trim().isLength({ min: 2, max: 100 }).withMessage("Name must be 2–100 characters."),
   emailRule,
   passwordRule,
+  body("role").optional().isIn(["buyer", "seller"]).withMessage("Choose buyer or seller."),
 ]), async (req, res, next) => {
   try {
     const { fullName, email, password } = req.body;
+    const role = req.body.role === "seller" ? "seller" : "buyer";
     if (await User.exists({ email })) throw new ApiError(409, "An account with this email already exists.", "EMAIL_ALREADY_REGISTERED");
-    const user = await User.create({ fullName, email, passwordHash: await hashPassword(password), role: "buyer" });
+    const user = await User.create({ fullName, email, passwordHash: await hashPassword(password), role });
     user.tokenVersion = 0;
     setSessionCookies(res, createSession(user));
     return successResponse(res, { user: safeUser(user) }, { status: 201, message: "Registration successful." });

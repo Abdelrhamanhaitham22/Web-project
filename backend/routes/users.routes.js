@@ -40,6 +40,16 @@ router.post("/users/become-seller", requireAuth, requireCsrf, requireRole("buyer
   } catch (error) { return next(error); }
 });
 
+router.patch("/users/role", requireAuth, requireCsrf, requireRole("buyer", "seller"), validateRequest([
+  body("role").isIn(["buyer", "seller"]).withMessage("Choose buyer or seller."),
+]), async (req, res, next) => {
+  try {
+    req.user.role = req.body.role;
+    await req.user.save();
+    return successResponse(res, { user: safeUser(req.user) }, { message: `Your account is now in ${req.user.role} mode.` });
+  } catch (error) { return next(error); }
+});
+
 router.get("/users/addresses", requireAuth, (req, res) => successResponse(res, { addresses: req.user.addresses }));
 
 router.post("/users/addresses", requireAuth, requireCsrf, validateRequest([
