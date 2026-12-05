@@ -4,11 +4,18 @@ import { createTextElement, formatCurrency } from "./utils.js";
 
 renderHeader(document.querySelector("#site-header")); renderFooter(document.querySelector("#site-footer"));
 const notice = document.querySelector("#admin-status");
+const bookNotice = document.querySelector("#admin-book-status");
 let books = []; let categories = [];
 
 function announce(text, error = false) {
   const item = createTextElement("p", text, "status-message" + (error ? " status-message--error" : ""));
   item.setAttribute("role", error ? "alert" : "status"); notice.replaceChildren(item);
+}
+
+function announceBook(text, error = false) {
+  const item = createTextElement("p", text, "status-message" + (error ? " status-message--error" : ""));
+  item.setAttribute("role", error ? "alert" : "status");
+  bookNotice.replaceChildren(item);
 }
 
 function recordLine(title, description = "") {
@@ -111,6 +118,7 @@ document.querySelector("#admin-book-format").addEventListener("change", (event) 
 });
 document.querySelector("#admin-book-form").addEventListener("submit", async (event) => {
   event.preventDefault(); const form = event.currentTarget; if (!form.reportValidity()) return;
+  bookNotice.replaceChildren();
   const submit = form.querySelector("button[type='submit']"); submit.disabled = true;
   const uploaded = [];
   let uploadedDigital = null;
@@ -131,6 +139,7 @@ document.querySelector("#admin-book-form").addEventListener("submit", async (eve
     const digitalFile = form.elements.digitalFile.files[0];
     if (digitalFile) {
       if (form.elements.format.value !== "digital") throw new Error("Select Digital format before adding a PDF.");
+      if (digitalFile.size > 50 * 1024 * 1024) throw new Error("Digital PDF files must be 50 MB or smaller.");
       const payload = new FormData(); payload.append("file", digitalFile, digitalFile.name);
       const response = await apiRequest("/uploads/digital", { method: "POST", body: payload }); uploadedDigital = response.data.asset;
       body.digitalAssetId = uploadedDigital.id;
@@ -140,11 +149,17 @@ document.querySelector("#admin-book-form").addEventListener("submit", async (eve
       delete body.format;
       await apiRequest(`/books/${encodeURIComponent(form.elements.bookId.value)}`, { method: "PATCH", body });
     } else await apiRequest("/books", { method: "POST", body });
-    announce("Book saved."); setBookForm(); await loadBooks(); await loadStats();
+    uploaded.length = 0;
+    uploadedDigital = null;
+    announceBook("Book saved to the catalog."); setBookForm();
+    await Promise.all([loadBooks(), loadStats()]).catch((error) => announceBook(`The book was saved, but the admin list could not refresh: ${error.message || "request failed"}`, true));
   } catch (error) {
     await Promise.all(uploaded.map((image) => apiRequest(`/uploads/images/${encodeURIComponent(image.assetId)}`, { method: "DELETE" }).catch(() => {})));
     if (uploadedDigital) await apiRequest(`/uploads/digital/${encodeURIComponent(uploadedDigital.id)}`, { method: "DELETE" }).catch(() => {});
-    announce(error.message || "Could not save the book.", true);
+    const details = error instanceof ApiError && error.details.length
+      ? " " + error.details.map(({ field, message }) => `${field}: ${message}`).join("; ")
+      : "";
+    announceBook((error.message || "Could not save the book.") + details, true);
   } finally { submit.disabled = false; }
 });
 

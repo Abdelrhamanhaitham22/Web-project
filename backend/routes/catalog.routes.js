@@ -156,7 +156,13 @@ function validateBookBody({ partial = false } = {}) {
     body("publisher").optional().isString().trim().isLength({ max: 160 }),
     body("publicationDate").optional({ values: "falsy" }).isISO8601().toDate(),
     body("images").optional().isArray({ max: 5 }),
-    body("images.*.secureUrl").optional().isURL({ protocols: ["https"], require_protocol: true }),
+    body("images.*.secureUrl").optional().isString().custom((value) => {
+      const isUploadedImage = /^\/uploads\/listings\/[0-9a-f-]+\.(?:jpg|png|webp)$/i.test(value);
+      let isHttpsImage = false;
+      try { isHttpsImage = new URL(value).protocol === "https:"; } catch {}
+      if (!isUploadedImage && !isHttpsImage) throw new Error("Use an uploaded image or a valid HTTPS image URL.");
+      return true;
+    }),
     body("images.*.publicId").optional().isString().trim().isLength({ max: 200 }),
     body("images.*.alt").optional().isString().trim().isLength({ max: 160 }),
     body("digitalAssetId").optional().isMongoId(),
