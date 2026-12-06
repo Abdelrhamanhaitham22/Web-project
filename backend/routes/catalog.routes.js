@@ -139,15 +139,20 @@ async function findBooks(req, { admin = false, featuredOnly = false } = {}) {
       Book.countDocuments(filter),
     ]);
   } else {
+    // Apply price bounds after edition grouping so a free digital edition cannot
+    // make an over-budget physical edition appear in the catalog.
+    const priceFilter = filter.priceMinor;
+    delete filter.priceMinor;
     const groupedCatalog = [
       { $match: filter },
       { $addFields: {
         _formatPriority: { $cond: [{ $eq: ["$format", "physical"] }, 0, 1] },
         _coverPriority: { $cond: [{ $gt: [{ $size: { $ifNull: ["$images", []] } }, 0] }, 0, 1] },
       } },
-      { $sort: { _coverPriority: 1, _formatPriority: 1, ...sort, _id: 1 } },
+      { $sort: { _formatPriority: 1, _coverPriority: 1, ...sort, _id: 1 } },
       { $group: { _id: { title: { $toLower: "$title" }, author: { $toLower: "$author" } }, book: { $first: "$$ROOT" } } },
       { $replaceRoot: { newRoot: "$book" } },
+      ...(priceFilter ? [{ $match: { priceMinor: priceFilter } }] : []),
       { $sort: sort },
     ];
     const [selected, totals] = await Promise.all([
