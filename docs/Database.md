@@ -104,7 +104,7 @@ Cart, wishlist, and order items are embedded. Addresses are embedded in a user. 
 - passwordHash required, excluded from normal queries and all API responses. Optional phone/avatar.
 - role: buyer, seller, or admin. Public registration always creates buyer. Seller accounts retain buyer purchasing permissions; admins cannot be self-assigned.
 - status: active or suspended. tokenVersion defaults to 0 for session invalidation.
-- addresses[] contains _id, fullName, phone, country, governorate, city, street, buildingNumber, apartmentNumber, optional postalCode/additionalDetails, and isDefault. At most one address is default.
+- addresses[] contains _id, fullName, phone, country, governorate, city, street, buildingNumber, apartmentNumber, postalCode, additionalDetails, and isDefault. All address details are required. At most one address is default.
 - Mongoose timestamps. Profile APIs whitelist editable fields.
 
 ### books

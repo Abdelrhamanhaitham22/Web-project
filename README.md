@@ -1,5 +1,4 @@
-<<<<<<< HEAD
-# Dual-Market Online Bookstore
+# ReChapter — Dual-Market Online Bookstore
 
 A multi-page bookstore for brand-new books and a consumer-to-consumer marketplace for pre-loved books.
 
@@ -33,6 +32,8 @@ Account features require `JWT_SECRET` to be a random value of at least 32 charac
 
 To populate a local development catalog, run `$env:CATALOG_SEED_CONFIRM='YES'; npm --prefix backend run seed-catalog` after checking `MONGODB_URI`. The seed command refuses production mode and remote databases unless separately enabled.
 
+To use the supplied Railway database snapshot instead of seeded demo data, follow the [database restore notes](database/README.md). The private archive is kept out of Git.
+
 The secondhand marketplace is at `/pages/marketplace.html`. Buyers can activate seller capabilities from their profile, then manage listings at `/pages/seller-dashboard.html`. Local listing photos are saved under `frontend/uploads/listings/` and are ignored by Git; configure durable object storage before deployment.
 
 The unified cart and checkout are available at `/pages/cart.html` and `/pages/checkout.html`. Cash on delivery works for physical books; free digital PDFs are read or downloaded from each book page. Set `SHIPPING_COST_MINOR` in `backend/.env` after deciding the shipping fee. See [local development notes](docs/DEVELOPMENT.md) for initialization and Stripe test setup.
@@ -43,10 +44,6 @@ The unified cart and checkout are available at `/pages/cart.html` and `/pages/ch
 - backend/: Express API, database connection, and server configuration
 - docs/: decisions, database/API designs, workflows, and examples
 - postman/: API collections and local environments
+- database/: private Railway backup archive and restore notes (archive is ignored by Git)
 
 See CONTRIBUTING.md for branch, pull-request, and commit conventions.
-
-=======
-# Web-project
-Dual-Market Online Bookstore
->>>>>>> 392a4b2f9d03ea5d735b5693b56c5192e511472c

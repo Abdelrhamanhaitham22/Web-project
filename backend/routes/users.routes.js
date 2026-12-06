@@ -10,11 +10,10 @@ import { safeUser } from "./auth.routes.js";
 
 const router = Router();
 const addressFields = ["fullName", "phone", "country", "governorate", "city", "street", "buildingNumber", "apartmentNumber", "postalCode", "additionalDetails"];
-const requiredAddressFields = ["fullName", "phone", "country", "governorate", "city", "street", "buildingNumber"];
 const addressMax = { fullName: 100, phone: 30, country: 80, governorate: 100, city: 100, street: 160, buildingNumber: 30, apartmentNumber: 30, postalCode: 20, additionalDetails: 300 };
 const addressRules = (required = false) => addressFields.map((field) => {
   const rule = body(field);
-  return (required || requiredAddressFields.includes(field) ? rule.isString().trim().notEmpty() : rule.optional().isString().trim())
+  return (required ? rule.isString().trim().notEmpty() : rule.optional({ values: "undefined" }).isString().trim().notEmpty())
     .isLength({ max: addressMax[field] }).withMessage(`${field} is too long.`);
 });
 

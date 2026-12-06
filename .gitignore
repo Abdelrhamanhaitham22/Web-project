@@ -19,6 +19,7 @@ pnpm-debug.log*
 tmp/
 temp/
 .local/
+/database/*.archive.gz
 
 # Local uploads and generated assets
 backend/uploads/*
